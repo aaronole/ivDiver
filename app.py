@@ -276,12 +276,32 @@ def show_check(spreads, reqs, key_prefix):
 # Header
 # -------------------------------------
 
-# Great League is the default; the toggle in the top corner switches to Ultra
-col_title, col_toggle = st.columns([3.2, 1.4], vertical_alignment="center")
+# Great League is the default; the selector in the top corner switches to Ultra
+LEAGUE_CHOICES = {"Great League": 1500, "Ultra League": 2500}
 
-ultra = col_toggle.toggle("Ultra League", key="ultra_league")
-league = 2500 if ultra else 1500
-league_name = core.LEAGUES[league]
+
+def keep_league_selected():
+    # Clicking the selected option again would clear it; always keep one chosen
+    if st.session_state.get("league_choice") is None:
+        st.session_state["league_choice"] = st.session_state.get(
+            "league_last", "Great League"
+        )
+
+
+col_title, col_league = st.columns([2.5, 2.5], vertical_alignment="center")
+
+league_choice = col_league.segmented_control(
+    "League",
+    options=list(LEAGUE_CHOICES),
+    default="Great League",
+    key="league_choice",
+    on_change=keep_league_selected,
+    label_visibility="collapsed",
+) or st.session_state.get("league_last", "Great League")
+
+st.session_state["league_last"] = league_choice
+league = LEAGUE_CHOICES[league_choice]
+league_name = league_choice
 
 col_title.markdown(
     '<h1 class="app-title">IV Deep Diver</h1>', unsafe_allow_html=True
