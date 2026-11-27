@@ -337,6 +337,21 @@ def render_header(title, subtitle, count):
     )
 
 
+def render_row_info(e):
+    """Numbers + flip chips shown beside a breakpoint/bulkpoint checkbox."""
+    chips = "".join(
+        f'<span class="chip on">{html.escape(s)}</span>' for s in e["confirmed"]
+    ) + "".join(
+        f'<span class="chip maybe">may flip {html.escape(s)}</span>'
+        for s in e["possible"]
+    )
+
+    return (
+        f'<div class="detail">{html.escape(e["detail"])}</div>'
+        f'<div class="chips inline">{chips}</div>'
+    )
+
+
 def requirement_label(req):
     if req["strong"]:
         return "guaranteed" if req["stat"] == "atk" else "strengthened"
@@ -393,7 +408,7 @@ def render_spread_card(label, spread, total, note=""):
         f'<div><b>{spread.atk:.2f}</b><span>Attack</span></div>'
         f'<div><b>{spread.def_:.2f}</b><span>Defense</span></div>'
         f'<div><b>{spread.hp}</b><span>HP</span></div>'
-        f'<div><b>#{spread.rank:,}</b><span>of {total:,} by stat product</span></div>'
+        f'<div><b>#{spread.rank:,}</b><span>Rank/{total:,}</span></div>'
         "</div>"
         f'{note}'
         "</div>"

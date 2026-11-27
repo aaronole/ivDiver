@@ -121,11 +121,25 @@ def flips_text(e):
     )
 
 
-def picker_rows(entries, kind, species_id, strong_label, strong_help):
+def _on_pick(pick_key, strong_key):
+    # Un-selecting a breakpoint/bulkpoint also clears its Guarantee/Strengthen
+    if not st.session_state.get(pick_key):
+        st.session_state[strong_key] = False
+
+
+def _on_strong(pick_key, strong_key):
+    # Ticking Guarantee/Strengthen also selects the breakpoint/bulkpoint
+    if st.session_state.get(strong_key):
+        st.session_state[pick_key] = True
+
+
+def picker_rows(entries, kind, species_id, strong_label):
     """
-    One row per breakpoint/bulkpoint: a checkbox to prioritize it, and a
-    second checkbox for the higher number (greyed out when there isn't one).
-    Returns [(entry, strong)] for the ticked rows.
+    One row per breakpoint/bulkpoint: a checkbox to target it, its numbers
+    and flip chips, and a second checkbox for the higher number (greyed out
+    when there isn't one). The two boxes are linked so Guarantee/Strengthen
+    can never be ticked without the row itself being selected.
+    Returns [(entry, strong)] for the selected rows.
     """
     picks = []
 
@@ -136,25 +150,34 @@ def picker_rows(entries, kind, species_id, strong_label, strong_help):
     with st.container(border=True):
         for e in entries:
             key = f"{species_id}|{kind}|{e['opponent']}"
+            pick_key = key + "|pick"
+            strong_key = key + "|strong"
 
-            bits = [e["detail"]]
+            label = f"**{md_escape(e['opponent'])}**"
             if e["move"]:
-                bits.insert(0, e["move"])
-            bits.append(f"flips: {flips_text(e)}")
+                label += f" :gray[{md_escape(e['move'])}]"
 
-            label = f"**{md_escape(e['opponent'])}** :gray[{md_escape(' · '.join(bits))}]"
+            col_pick, col_info, col_strong = st.columns(
+                [3, 4.4, 1.7], vertical_alignment="center"
+            )
 
-            col_pick, col_strong = st.columns([5, 1.6])
+            chosen = col_pick.checkbox(
+                label,
+                key=pick_key,
+                on_change=_on_pick,
+                args=(pick_key, strong_key),
+            )
 
-            chosen = col_pick.checkbox(label, key=key + "|pick")
+            col_info.markdown(core.render_row_info(e), unsafe_allow_html=True)
 
             has_high = e["high"] is not None
 
             strong = col_strong.checkbox(
                 strong_label,
-                key=key + "|strong",
+                key=strong_key,
                 disabled=not has_high,
-                help=None if has_high else strong_help,
+                on_change=_on_strong,
+                args=(pick_key, strong_key),
             )
 
             if chosen:
@@ -193,7 +216,7 @@ def show_optimize(spreads, reqs):
     else:
         qualify = (
             f"{res['count']:,} of {len(spreads):,} spreads qualify, and this is "
-            "the highest-ranked one (stat product, ties go to higher HP)."
+            "the highest-ranked one."
         )
 
     note = (
@@ -315,52 +338,49 @@ if species_id:
     )
 
     st.markdown(
-        '<p class="pick-intro">Tick the breakpoints and bulkpoints you want to '
-        "hit. Add <b>Guarantee</b> or <b>Strengthen</b> to aim for the higher "
-        "number instead of the lower one. Then choose <b>Check my IVs</b> or "
+        '<p class="pick-intro">Select breakpoints and bulkpoints to target. '
+        'Select "guarantee" to ensure you reach the breakpoint vs. an opponent '
+        'with max defense or "strengthen" to ensure you reach the bulkpoint vs '
+        "default IVs and not just high rank. Then choose <b>Check my IVs</b> or "
         "<b>Optimize IVs</b> at the bottom.</p>",
         unsafe_allow_html=True,
     )
 
-    # One form: ticking boxes doesn't re-run the page until a button is pressed
-    with st.form("picker"):
-        st.markdown(
-            core.render_header(
-                bp_title,
-                "Attack needed for your Fast Move to deal 1 more damage.",
-                len(report["breakpoints"]),
-            ),
-            unsafe_allow_html=True,
-        )
-        bp_picks = picker_rows(
-            report["breakpoints"], "bp", species_id, "Guarantee",
-            "Can't be guaranteed: the higher number needs more Attack than this Pokémon can reach.",
-        )
+    st.markdown(
+        core.render_header(
+            bp_title,
+            "Attack needed for your Fast Move to deal 1 more damage.",
+            len(report["breakpoints"]),
+        ),
+        unsafe_allow_html=True,
+    )
+    bp_picks = picker_rows(
+        report["breakpoints"], "bp", species_id, "Guarantee"
+    )
 
-        st.markdown(
-            core.render_header(
-                "Bulkpoints",
-                "Defense needed for the opponent's Fast Move to deal 1 less damage.",
-                len(report["bulkpoints"]),
-            ),
-            unsafe_allow_html=True,
-        )
-        bk_picks = picker_rows(
-            report["bulkpoints"], "bk", species_id, "Strengthen",
-            "Can't be strengthened: the higher number needs more Defense than this Pokémon can reach.",
-        )
+    st.markdown(
+        core.render_header(
+            "Bulkpoints",
+            "Defense needed for the opponent's Fast Move to deal 1 less damage.",
+            len(report["bulkpoints"]),
+        ),
+        unsafe_allow_html=True,
+    )
+    bk_picks = picker_rows(
+        report["bulkpoints"], "bk", species_id, "Strengthen"
+    )
 
-        st.markdown(
-            '<div class="legend">'
-            '<span class="chip on">1s</span> flips in that shield scenario'
-            '<span class="chip maybe" style="margin-left:0.8rem">may flip 1s</span> '
-            "might flip, depending on the matchup</div>",
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        '<div class="legend">'
+        '<span class="chip on">1s</span> flips in that shield scenario'
+        '<span class="chip maybe" style="margin-left:0.8rem">may flip 1s</span> '
+        "might flip, depending on the matchup</div>",
+        unsafe_allow_html=True,
+    )
 
-        col_check, col_opt = st.columns(2)
-        check_clicked = col_check.form_submit_button("Check my IVs")
-        opt_clicked = col_opt.form_submit_button("Optimize IVs", type="primary")
+    col_check, col_opt = st.columns(2)
+    check_clicked = col_check.button("Check my IVs")
+    opt_clicked = col_opt.button("Optimize IVs", type="primary")
 
     if check_clicked:
         st.session_state["iv_action"] = {"species": species_id, "mode": "check"}
@@ -374,7 +394,7 @@ if species_id:
         spreads = core.load_spreads(entry["spreads"])
 
         if not reqs:
-            st.info("Tick at least one breakpoint or bulkpoint first.")
+            st.info("Select at least one breakpoint or bulkpoint first.")
         elif not spreads:
             st.error("IV spread data isn't available for this Pokémon.")
         elif action["mode"] == "optimize":

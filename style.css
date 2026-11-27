@@ -194,8 +194,10 @@ html, body, [class*="stApp"] {
   line-height: 1.55;
   margin: 1.6rem 0 0 0;
 }
-[data-testid="stForm"] { border: none; padding: 0; }
-[data-testid="stForm"] .section-head { margin-top: 2rem; }
+.chips.inline {
+  justify-content: flex-start;
+  margin-top: 0.35rem;
+}
 
 /* Result cards */
 .rec {
