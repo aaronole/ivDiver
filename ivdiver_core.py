@@ -2,7 +2,7 @@
 IV Deep Diver - core logic (no Streamlit imports, so it can be tested alone).
 
 Runs single_analyzer.js (which downloads the latest PvPoke files live) for one
-Pokemon against the whole 1500 rankings, then turns the raw results into the
+Pokemon against the whole live rankings (Great or Ultra League), then turns the raw results into the
 same breakpoint / bulkpoint entries the Word report used.
 """
 
@@ -21,7 +21,14 @@ ANALYZER = os.path.join(APP_DIR, "single_analyzer.js")
 
 # PVPOKE_BASE is only for testing against a mirror; normally pvpoke.com.
 BASE = os.environ.get("PVPOKE_BASE", "https://pvpoke.com").rstrip("/")
-RANKINGS_URL = BASE + "/data/rankings/all/overall/rankings-1500.json"
+
+# CP cap -> display name. Great League is the default.
+LEAGUES = {1500: "Great League", 2500: "Ultra League"}
+
+
+def rankings_url(league):
+    return f"{BASE}/data/rankings/all/overall/rankings-{league}.json"
+
 
 PROGRESS_RE = re.compile(r"(\d+)\s*/\s*(\d+)\s+analyzed")
 
@@ -34,10 +41,10 @@ class AnalysisError(Exception):
 # Pokemon list for the search box
 # -------------------------------------
 
-def fetch_pokemon_options():
+def fetch_pokemon_options(league=1500):
     """[(speciesId, speciesName), ...] in rankings order, from live rankings."""
     try:
-        res = requests.get(RANKINGS_URL, timeout=30)
+        res = requests.get(rankings_url(league), timeout=30)
         res.raise_for_status()
         data = res.json()
     except Exception as err:
@@ -52,9 +59,10 @@ def fetch_pokemon_options():
 # Run the analysis
 # -------------------------------------
 
-def run_analysis(species_id, on_progress=None):
+def run_analysis(species_id, on_progress=None, league=1500):
     """
-    Analyze species_id against the whole live rankings.
+    Analyze species_id against the whole live rankings for that league
+    (1500 = Great League, 2500 = Ultra League).
     on_progress(done, total) is called as matchups complete.
     Returns (results, failures, spreads).
     """
@@ -72,7 +80,7 @@ def run_analysis(species_id, on_progress=None):
 
     try:
         proc = subprocess.Popen(
-            [node, ANALYZER, species_id, "ALL", out_path],
+            [node, ANALYZER, species_id, "ALL", out_path, str(league)],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
@@ -214,7 +222,7 @@ EPS = 1e-9  # float tolerance when comparing a stat to a threshold
 
 
 class Spread:
-    """One IV spread at its highest level that fits under 1500 CP."""
+    """One IV spread at its highest level that fits under the league CP cap."""
 
     __slots__ = (
         "atk_iv", "def_iv", "hp_iv", "level", "cp",
