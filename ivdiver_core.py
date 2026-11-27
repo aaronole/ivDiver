@@ -56,7 +56,7 @@ def run_analysis(species_id, on_progress=None):
     """
     Analyze species_id against the whole live rankings.
     on_progress(done, total) is called as matchups complete.
-    Returns (results, failures).
+    Returns (results, failures, spreads).
     """
     node = shutil.which("node")
 
@@ -110,7 +110,7 @@ def run_analysis(species_id, on_progress=None):
             "No matchups could be analyzed for that Pokémon."
         )
 
-    return payload["results"], payload["failures"]
+    return payload["results"], payload["failures"], payload.get("spreads", [])
 
 
 # -------------------------------------
@@ -165,6 +165,11 @@ def build_report(results):
                 "detail": detail,
                 "confirmed": confirmed,
                 "possible": possible,
+                # raw thresholds for the IV tools: the lower number is the
+                # minimum, the higher one is the "guaranteed" version
+                "stat": "atk",
+                "low": bp["defaultBP"],
+                "high": bp["guaranteedBP"] if bp["guaranteedBP"] > 0 else None,
             })
 
         if bk["exists"] and bk["overallTier"] < 4:
@@ -187,6 +192,9 @@ def build_report(results):
                 "detail": detail,
                 "confirmed": confirmed,
                 "possible": possible,
+                "stat": "def",
+                "low": bk["highrankBK"],
+                "high": bk["likelyBK"] if bk["likelyBK"] > 0 else None,
             })
 
     return {
@@ -199,51 +207,219 @@ def build_report(results):
 
 
 # -------------------------------------
+# IV spreads, requirements, check / optimize
+# -------------------------------------
+
+EPS = 1e-9  # float tolerance when comparing a stat to a threshold
+
+
+class Spread:
+    """One IV spread at its highest level that fits under 1500 CP."""
+
+    __slots__ = (
+        "atk_iv", "def_iv", "hp_iv", "level", "cp",
+        "atk", "def_", "hp", "product", "rank",
+    )
+
+    def __init__(self, row):
+        (self.atk_iv, self.def_iv, self.hp_iv, self.level, self.cp,
+         self.atk, self.def_, self.hp) = row
+        self.product = self.atk * self.def_ * self.hp
+        self.rank = None
+
+    def stat(self, name):
+        return self.atk if name == "atk" else self.def_
+
+    def sort_key(self):
+        # Highest stat product first; ties go to higher HP.
+        return (-round(self.product, 4), -self.hp, -self.hp_iv)
+
+
+def load_spreads(raw_rows):
+    """Spread objects ranked 1..N by stat product (ties -> higher HP)."""
+    spreads = [Spread(row) for row in raw_rows]
+    spreads.sort(key=Spread.sort_key)
+
+    for i, sp in enumerate(spreads, start=1):
+        sp.rank = i
+
+    return spreads
+
+
+def build_requirements(picks):
+    """
+    picks: [(entry, strong)] -> requirement dicts.
+    Not strong: the lower of the two listed stats. Strong (guarantee /
+    strengthen): the higher one.
+    """
+    reqs = []
+
+    for entry, strong in picks:
+        use_high = bool(strong) and entry["high"] is not None
+
+        reqs.append({
+            "stat": entry["stat"],
+            "needed": entry["high"] if use_high else entry["low"],
+            "strong": use_high,
+            "opponent": entry["opponent"],
+            "move": entry["move"],
+        })
+
+    return reqs
+
+
+def meets(spread, req):
+    return spread.stat(req["stat"]) >= req["needed"] - EPS
+
+
+def find_spread(spreads, atk_iv, def_iv, hp_iv):
+    for sp in spreads:
+        if sp.atk_iv == atk_iv and sp.def_iv == def_iv and sp.hp_iv == hp_iv:
+            return sp
+    return None
+
+
+def optimize(spreads, reqs):
+    """
+    Highest-ranked spread meeting every requirement.
+    Returns {"ok": True, "best", "count", "need_atk", "need_def"} or
+    {"ok": False, ...why...}.
+    """
+    need_atk = max([r["needed"] for r in reqs if r["stat"] == "atk"], default=0)
+    need_def = max([r["needed"] for r in reqs if r["stat"] == "def"], default=0)
+
+    qualifying = [
+        sp for sp in spreads
+        if sp.atk >= need_atk - EPS and sp.def_ >= need_def - EPS
+    ]
+
+    if qualifying:
+        return {
+            "ok": True,
+            "best": qualifying[0],  # spreads are already in rank order
+            "count": len(qualifying),
+            "need_atk": need_atk,
+            "need_def": need_def,
+        }
+
+    max_atk = max(sp.atk for sp in spreads)
+    max_def = max(sp.def_ for sp in spreads)
+
+    return {
+        "ok": False,
+        "need_atk": need_atk,
+        "need_def": need_def,
+        "max_atk": max_atk,
+        "max_def": max_def,
+        "atk_alone": need_atk <= max_atk + EPS,
+        "def_alone": need_def <= max_def + EPS,
+    }
+
+
+# -------------------------------------
 # HTML rendering
 # -------------------------------------
 
-def render_entries(entries, empty_text):
-    if not entries:
-        return f'<div class="empty">{html.escape(empty_text)}</div>'
+def fmt_pair(a, b):
+    """Two stats at 2 decimals, or more if they'd otherwise look identical."""
+    if f"{a:.2f}" == f"{b:.2f}" and abs(a - b) > 1e-12:
+        return f"{a:.4f}", f"{b:.4f}"
+    return f"{a:.2f}", f"{b:.2f}"
 
+
+def render_header(title, subtitle, count):
+    return (
+        '<div class="section-head">'
+        f"<h2>{html.escape(title)}</h2>"
+        f'<span class="count">{count}</span>'
+        "</div>"
+        f'<div class="section-sub">{html.escape(subtitle)}</div>'
+    )
+
+
+def requirement_label(req):
+    if req["strong"]:
+        return "guaranteed" if req["stat"] == "atk" else "strengthened"
+    return "minimum"
+
+
+def render_requirement_rows(spread, reqs):
+    """One row per requirement showing whether `spread` meets it."""
     rows = []
 
-    for e in entries:
+    for req in reqs:
+        actual = spread.stat(req["stat"])
+        ok = meets(spread, req)
+        need_s, actual_s = fmt_pair(req["needed"], actual)
+
         move = (
-            f'<span class="move">{html.escape(e["move"])}</span>'
-            if e["move"]
+            f'<span class="move">{html.escape(req["move"])}</span>'
+            if req["move"]
             else ""
         )
 
-        chips = "".join(
-            f'<span class="chip on">{html.escape(s)}</span>'
-            for s in e["confirmed"]
-        ) + "".join(
-            f'<span class="chip maybe">may flip {html.escape(s)}</span>'
-            for s in e["possible"]
+        chip = (
+            f'<span class="chip on">Meets · {actual_s}</span>'
+            if ok
+            else f'<span class="chip miss">Short · {actual_s}</span>'
         )
 
         rows.append(
             '<div class="entry">'
             '<div class="entry-main">'
-            f'<div class="opp">{html.escape(e["opponent"])}{move}</div>'
-            f'<div class="detail">{html.escape(e["detail"])}</div>'
+            f'<div class="opp">{html.escape(req["opponent"])}{move}</div>'
+            f'<div class="detail">Needs {need_s} {req["stat"]} '
+            f"({requirement_label(req)})</div>"
             "</div>"
-            f'<div class="chips">{chips}</div>'
+            f'<div class="chips">{chip}</div>'
             "</div>"
         )
 
     return '<div class="entries">' + "".join(rows) + "</div>"
 
 
-def render_section(title, subtitle, count, entries_html):
+def level_str(level):
+    return f"{level:g}"
+
+
+def render_spread_card(label, spread, total, note=""):
     return (
-        '<div class="section">'
-        '<div class="section-head">'
-        f'<h2>{html.escape(title)}</h2>'
-        f'<span class="count">{count}</span>'
+        '<div class="rec">'
+        f'<div class="rec-label">{html.escape(label)}</div>'
+        f'<div class="rec-ivs">{spread.atk_iv} / {spread.def_iv} / {spread.hp_iv}</div>'
+        '<div class="rec-sub">Attack / Defense / HP IVs</div>'
+        '<div class="rec-facts">'
+        f'<div><b>Level {level_str(spread.level)}</b><span>CP {spread.cp}</span></div>'
+        f'<div><b>{spread.atk:.2f}</b><span>Attack</span></div>'
+        f'<div><b>{spread.def_:.2f}</b><span>Defense</span></div>'
+        f'<div><b>{spread.hp}</b><span>HP</span></div>'
+        f'<div><b>#{spread.rank:,}</b><span>of {total:,} by stat product</span></div>'
         "</div>"
-        f'<div class="section-sub">{html.escape(subtitle)}</div>'
-        f"{entries_html}"
+        f'{note}'
         "</div>"
     )
+
+
+def describe_infeasible(res):
+    parts = []
+
+    if not res["atk_alone"]:
+        parts.append(
+            f"Your attack targets need {res['need_atk']:.2f} Attack, but this "
+            f"Pokémon tops out at {res['max_atk']:.2f}."
+        )
+
+    if not res["def_alone"]:
+        parts.append(
+            f"Your defense targets need {res['need_def']:.2f} Defense, but this "
+            f"Pokémon tops out at {res['max_def']:.2f}."
+        )
+
+    if res["atk_alone"] and res["def_alone"]:
+        parts.append(
+            f"Either target is reachable on its own ({res['need_atk']:.2f} Attack "
+            f"or {res['need_def']:.2f} Defense), but no IV spread reaches both "
+            "at once."
+        )
+
+    return " ".join(parts)

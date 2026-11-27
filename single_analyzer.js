@@ -1320,7 +1320,30 @@ if (failures.length) {
     );
 }
 
-const json = JSON.stringify({ results, failures });
+// Every IV spread PvPoke considers valid for pokeA at 1500 CP (its own
+// floors/level cap included), as compact arrays:
+// [atkIV, defIV, hpIV, level, cp, atkStat, defStat, hpStat]
+// Stats are the raw (pre-Shadow-multiplier) values that the breakpoint and
+// bulkpoint thresholds above are expressed in.
+let spreads = [];
+
+try {
+    const spreadPoke = createPokemon(
+        pokeAInfo.speciesId,
+        "default",
+        new Battle(),
+        pokeAInfo.customFastMove
+    );
+
+    spreads = spreadPoke
+        .generateIVCombinations("overall", 1, 4096)
+        .map(c => [c.ivs.atk, c.ivs.def, c.ivs.hp, c.level, c.cp, c.atk, c.def, c.hp]);
+
+} catch (err) {
+    console.error("Could not list IV spreads: " + (err && err.message || err));
+}
+
+const json = JSON.stringify({ results, failures, spreads });
 
 if (outFile) {
     fs.writeFileSync(outFile, json);
