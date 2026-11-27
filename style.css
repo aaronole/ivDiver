@@ -257,3 +257,23 @@ html, body, [class*="stApp"] {
   .entry { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
   .chips { justify-content: flex-start; }
 }
+
+/* League selector: use the same teal as the shield-scenario chips
+   (backup for the theme color in .streamlit/config.toml) */
+[data-testid="stSegmentedControl"] button[aria-checked="true"],
+[data-testid="stSegmentedControl"] button[aria-pressed="true"],
+[data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"],
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] {
+  background-color: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #fff !important;
+}
+[data-testid="stSegmentedControl"] button[aria-checked="true"] *,
+[data-testid="stSegmentedControl"] button[aria-pressed="true"] *,
+[data-testid="stSegmentedControl"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] * {
+  color: #fff !important;
+}
+
+/* Warm page background even if the theme file is missing */
+.stApp { background-color: var(--bg); }
