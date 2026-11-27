@@ -36,12 +36,12 @@ def get_store():
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def load_options():
-    return core.fetch_pokemon_options()
+def load_options(league):
+    return core.fetch_pokemon_options(league)
 
 
-def fresh_entry(species_id):
-    entry = get_store()["cache"].get(species_id)
+def fresh_entry(cache_key):
+    entry = get_store()["cache"].get(cache_key)
 
     if entry and time.time() - entry["ts"] < CACHE_TTL_SECONDS:
         return entry
@@ -49,11 +49,12 @@ def fresh_entry(species_id):
     return None
 
 
-def get_results(species_id, force=False):
+def get_results(species_id, league, force=False):
     store = get_store()
+    cache_key = (league, species_id)
 
     if not force:
-        entry = fresh_entry(species_id)
+        entry = fresh_entry(cache_key)
         if entry:
             return entry
 
@@ -71,7 +72,7 @@ def get_results(species_id, force=False):
     try:
         # Someone else may have just analyzed this Pokemon while we waited
         if not force:
-            entry = fresh_entry(species_id)
+            entry = fresh_entry(cache_key)
             if entry:
                 return entry
 
@@ -83,7 +84,9 @@ def get_results(species_id, force=False):
                 text=f"Analyzing matchups… {done:,} of {total:,}",
             )
 
-        results, failures, spreads = core.run_analysis(species_id, on_progress)
+        results, failures, spreads = core.run_analysis(
+            species_id, on_progress, league=league
+        )
         bar.empty()
 
         entry = {
@@ -92,7 +95,7 @@ def get_results(species_id, force=False):
             "failures": failures,
             "spreads": spreads,
         }
-        store["cache"][species_id] = entry
+        store["cache"][cache_key] = entry
 
         # Drop the oldest entries if the cache grows too large
         while len(store["cache"]) > MAX_CACHED_POKEMON:
@@ -133,7 +136,7 @@ def _on_strong(pick_key, strong_key):
         st.session_state[pick_key] = True
 
 
-def picker_rows(entries, kind, species_id, strong_label):
+def picker_rows(entries, kind, key_prefix, strong_label):
     """
     One row per breakpoint/bulkpoint: a checkbox to target it, its numbers
     and flip chips, and a second checkbox for the higher number (greyed out
@@ -149,7 +152,7 @@ def picker_rows(entries, kind, species_id, strong_label):
 
     with st.container(border=True):
         for e in entries:
-            key = f"{species_id}|{kind}|{e['opponent']}"
+            key = f"{key_prefix}|{kind}|{e['opponent']}"
             pick_key = key + "|pick"
             strong_key = key + "|strong"
 
@@ -232,23 +235,23 @@ def show_optimize(spreads, reqs):
     )
 
 
-def show_check(spreads, reqs, species_id):
+def show_check(spreads, reqs, key_prefix):
     st.markdown(
         '<div class="result-head"><h2 class="result-name">Check my IVs</h2></div>',
         unsafe_allow_html=True,
     )
 
     c1, c2, c3 = st.columns(3)
-    atk_iv = c1.number_input("Attack IV", 0, 15, 15, 1, key=f"{species_id}|iv_atk")
-    def_iv = c2.number_input("Defense IV", 0, 15, 15, 1, key=f"{species_id}|iv_def")
-    hp_iv = c3.number_input("HP IV", 0, 15, 15, 1, key=f"{species_id}|iv_hp")
+    atk_iv = c1.number_input("Attack IV", 0, 15, 15, 1, key=f"{key_prefix}|iv_atk")
+    def_iv = c2.number_input("Defense IV", 0, 15, 15, 1, key=f"{key_prefix}|iv_def")
+    hp_iv = c3.number_input("HP IV", 0, 15, 15, 1, key=f"{key_prefix}|iv_hp")
 
     spread = core.find_spread(spreads, int(atk_iv), int(def_iv), int(hp_iv))
 
     if spread is None:
         st.warning(
             "That spread isn't available for this Pokémon (it may be below the "
-            "minimum IVs for how it's obtained, or too strong to fit under 1500 CP)."
+            "minimum IVs for how it's obtained, or too strong to fit under the CP cap)."
         )
         return
 
@@ -273,21 +276,39 @@ def show_check(spreads, reqs, species_id):
 # Header
 # -------------------------------------
 
+# Great League is the default; the toggle in the top corner switches to Ultra
+col_title, col_toggle = st.columns([3.2, 1.4], vertical_alignment="center")
+
+ultra = col_toggle.toggle("Ultra League", key="ultra_league")
+league = 2500 if ultra else 1500
+league_name = core.LEAGUES[league]
+
+col_title.markdown(
+    '<h1 class="app-title">IV Deep Diver</h1>', unsafe_allow_html=True
+)
+
 st.markdown(
-    '<h1 class="app-title">IV Deep Diver</h1>'
     '<p class="app-sub">Pick a Pokémon to see every breakpoint and bulkpoint '
-    "that matters against the full Great League meta, using live PvPoke "
+    f"that matters against the full {league_name} meta, using live PvPoke "
     "rankings and its battle simulator.</p>",
     unsafe_allow_html=True,
 )
 
 try:
-    options = load_options()
+    options = load_options(league)
 except core.AnalysisError as err:
     st.error(str(err))
     st.stop()
 
 names = dict(options)
+
+# Each league remembers its own selection; switching leagues carries the
+# current Pokémon over when it also exists in the other league's rankings.
+select_key = f"pokemon_{league}"
+last_species = st.session_state.get("last_species")
+
+if select_key not in st.session_state and last_species in names:
+    st.session_state[select_key] = last_species
 
 species_id = st.selectbox(
     "Pokémon",
@@ -296,7 +317,11 @@ species_id = st.selectbox(
     index=None,
     placeholder="Start typing a Pokémon name…",
     label_visibility="collapsed",
+    key=select_key,
 )
+
+if species_id:
+    st.session_state["last_species"] = species_id
 
 
 # -------------------------------------
@@ -307,12 +332,13 @@ if species_id:
     force = st.session_state.pop("force_refresh", False)
 
     try:
-        entry = get_results(species_id, force=force)
+        entry = get_results(species_id, league, force=force)
     except core.AnalysisError as err:
         st.error(str(err))
         st.stop()
 
     report = core.build_report(entry["results"])
+    prefix = f"{league}|{species_id}"  # keeps widget state separate per league
 
     age_min = int((time.time() - entry["ts"]) / 60)
     age = "just now" if age_min < 1 else f"{age_min} min ago"
@@ -320,7 +346,7 @@ if species_id:
     st.markdown(
         '<div class="result-head">'
         f'<h2 class="result-name">{html.escape(report["pokemon"])}</h2>'
-        f'<div class="result-meta">Analyzed against {report["analyzed"]:,} '
+        f'<div class="result-meta">{league_name} · Analyzed against {report["analyzed"]:,} '
         f"Pokémon · live PvPoke data, {age}</div>"
         '<div class="stats">'
         f'<div class="stat"><div class="stat-num">{len(report["breakpoints"])}</div>'
@@ -355,7 +381,7 @@ if species_id:
         unsafe_allow_html=True,
     )
     bp_picks = picker_rows(
-        report["breakpoints"], "bp", species_id, "Guarantee"
+        report["breakpoints"], "bp", prefix, "Guarantee"
     )
 
     st.markdown(
@@ -367,7 +393,7 @@ if species_id:
         unsafe_allow_html=True,
     )
     bk_picks = picker_rows(
-        report["bulkpoints"], "bk", species_id, "Strengthen"
+        report["bulkpoints"], "bk", prefix, "Strengthen"
     )
 
     st.markdown(
@@ -383,13 +409,13 @@ if species_id:
     opt_clicked = col_opt.button("Optimize IVs", type="primary")
 
     if check_clicked:
-        st.session_state["iv_action"] = {"species": species_id, "mode": "check"}
+        st.session_state["iv_action"] = {"species": prefix, "mode": "check"}
     elif opt_clicked:
-        st.session_state["iv_action"] = {"species": species_id, "mode": "optimize"}
+        st.session_state["iv_action"] = {"species": prefix, "mode": "optimize"}
 
     action = st.session_state.get("iv_action")
 
-    if action and action["species"] == species_id:
+    if action and action["species"] == prefix:
         reqs = core.build_requirements(bp_picks + bk_picks)
         spreads = core.load_spreads(entry["spreads"])
 
@@ -400,7 +426,7 @@ if species_id:
         elif action["mode"] == "optimize":
             show_optimize(spreads, reqs)
         else:
-            show_check(spreads, reqs, species_id)
+            show_check(spreads, reqs, prefix)
 
     if entry["failures"]:
         st.caption(
