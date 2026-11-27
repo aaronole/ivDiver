@@ -2,8 +2,9 @@ const fs = require("fs");
 const vm = require("vm");
 
 // --------------------------------------------------
-// Usage: node single_analyzer.js <pokeA> <metaListFile.json | ALL> [outFile.json]
-//   (ALL = every Pokemon in the live rankings-1500 data)
+// Usage: node single_analyzer.js <pokeA> <metaListFile.json | ALL> [outFile.json] [league]
+//   (ALL = every Pokemon in the live rankings data for that league)
+//   league = 1500 (Great League, default) or 2500 (Ultra League)
 //
 //   pokeA          species id, optionally "species.FAST_MOVE" (same syntax
 //                  as matchup_analyzer.js)
@@ -22,6 +23,14 @@ console.log = (...args) => console.error(...args);
 const pokeAInput = process.argv[2];
 const listFile = process.argv[3];
 const outFile = process.argv[4];
+
+// League CP cap: 1500 = Great League (default), 2500 = Ultra League
+const LEAGUE = parseInt(process.argv[5] || "1500", 10);
+
+if (![1500, 2500].includes(LEAGUE)) {
+    console.error("ERROR: league must be 1500 or 2500");
+    process.exit(1);
+}
 
 function parsePokemonInput(input){
 
@@ -74,7 +83,7 @@ const SCRIPT_URLS = [
 ];
 
 const GAMEMASTER_URL = "/data/gamemaster.min.json";
-const RANKINGS_URL = "/data/rankings/all/overall/rankings-1500.json";
+const RANKINGS_URL = `/data/rankings/all/overall/rankings-${LEAGUE}.json`;
 
 async function download(path){
 
@@ -180,7 +189,8 @@ async function loadPvPoke(){
     rankingsData = JSON.parse(rankingsText);
 
     gm.rankings = {};
-    gm.rankings["alloverall1500"] = rankingsData;
+    // PvPoke looks rankings up as <cup><category><CP>, e.g. "alloverall2500"
+    gm.rankings["alloverall" + LEAGUE] = rankingsData;
 }
 
 // --------------------------------------------------
@@ -197,6 +207,17 @@ async function loadPvPoke(){
 // --------------------------------------------------
 
 const ivComboCache = new Map();
+
+// Every Battle must carry the league's CP cap: PvPoke uses it for the
+// ranking lookup key, IV level calculation and default IVs.
+function newBattle(){
+
+    const battle = new Battle();
+
+    battle.setCP(LEAGUE);
+
+    return battle;
+}
 
 function memoizeIVCombinations(pokemon, battle){
 
@@ -253,7 +274,7 @@ function createPokemon(
 
     memoizeIVCombinations(pokemon, battle);
 
-pokemon.initialize(1500);
+pokemon.initialize(LEAGUE);
 
 pokemon.selectRecommendedMoveset();
 
@@ -272,7 +293,7 @@ if (pokemon.hasTag("mega")) {
             battle
         );
 
-    basePokemon.initialize(1500);
+    basePokemon.initialize(LEAGUE);
 
     basePokemon.selectRecommendedMoveset();
 
@@ -440,7 +461,7 @@ function simulateBattle(
 ){
 
 
-    const battle = new Battle();
+    const battle = newBattle();
 
     const pokeA =
         createPokemon(
@@ -480,7 +501,7 @@ pokeB.setShields(shields);
     };
 }
 
-const profileBattle = new Battle();
+const profileBattle = newBattle();
 
 if(!aProfileCache){
     aProfileCache = {
@@ -1320,7 +1341,7 @@ if (failures.length) {
     );
 }
 
-// Every IV spread PvPoke considers valid for pokeA at 1500 CP (its own
+// Every IV spread PvPoke considers valid for pokeA at the league CP cap (its own
 // floors/level cap included), as compact arrays:
 // [atkIV, defIV, hpIV, level, cp, atkStat, defStat, hpStat]
 // Stats are the raw (pre-Shadow-multiplier) values that the breakpoint and
@@ -1331,7 +1352,7 @@ try {
     const spreadPoke = createPokemon(
         pokeAInfo.speciesId,
         "default",
-        new Battle(),
+        newBattle(),
         pokeAInfo.customFastMove
     );
 
