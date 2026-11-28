@@ -17,7 +17,7 @@ MAX_CACHED_POKEMON = 25  # keeps memory use modest on a small host
 
 st.set_page_config(
     page_title="IV Deep Diver",
-    page_icon=ivDiver_logo.png,
+    page_icon='.streamlit/logo.png',
     layout="centered",
 )
 
