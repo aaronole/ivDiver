@@ -344,10 +344,28 @@ html, body, [class*="stApp"] {
   color: var(--muted);
 }
 .st-key-metalist button:hover { color: #a4552b; border-color: var(--line); }
+/* One clean card per Pokémon (Streamlit draws its own border on <details>) */
 [data-testid="stExpander"] {
+  background: transparent;
+  border: none;
+  margin-bottom: 0.6rem;
+}
+[data-testid="stExpander"] details {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 12px;
-  margin-bottom: 0.6rem;
 }
 [data-testid="stExpander"] summary { font-weight: 600; }
+[data-testid="stExpander"] .entries {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+[data-testid="stExpander"] .mini-head { margin: 0.6rem 0 0.5rem 0; }
+[data-testid="stExpander"] .empty {
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding-left: 0;
+}
