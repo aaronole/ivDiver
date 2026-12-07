@@ -1,3 +1,4 @@
+import hashlib
 import html
 import os
 import re
@@ -200,26 +201,39 @@ def on_remove(sid):
         st.session_state[list_key].remove(sid)
 
 
+def on_remove_selected():
+    sid = st.session_state.get(f"remove_select_{league}")
+    if sid:
+        on_remove(sid)
+    st.session_state[f"remove_select_{league}"] = None
+
+
 def on_clear():
     st.session_state[list_key] = []
 
 
 SORT_STYLE = """
-.sortable-component { background: transparent; border: none; padding: 0; }
-.sortable-container { background: transparent; border: none; padding: 0; }
-.sortable-container-body { display: flex; flex-wrap: wrap; gap: 6px; }
+.sortable-component { background: transparent !important; border: none !important; padding: 0 !important; }
+.sortable-container { background: transparent !important; border: none !important; padding: 0 !important; }
+.sortable-container-body { background: transparent !important; padding: 0 !important; gap: 6px !important; }
 .sortable-item {
-  background-color: #e6eeee;
-  color: #2f5d62;
-  border: 1px solid #a9c2c3;
-  border-radius: 999px;
-  padding: 4px 14px;
-  font-size: 14px;
-  font-weight: 600;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 40px !important;
+  display: flex !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  background-color: #ffffff !important;
+  color: #1f2933 !important;
+  border: 1px solid #e7e2d9 !important;
+  border-radius: 10px !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
   cursor: grab;
-  margin: 0;
 }
-.sortable-item:hover { background-color: #d5e3e3; }
+.sortable-item::before { content: "\\22EE\\22EE"; color: #a9b3b5; margin-right: 12px; letter-spacing: -2px; }
+.sortable-item:hover { background-color: #f1f6f6 !important; border-color: #a9c2c3 !important; }
 """
 
 
@@ -232,6 +246,32 @@ def go(stage, force=False):
 # -------------------------------------
 # Page 1: build the meta
 # -------------------------------------
+
+def list_with_buttons(current):
+    """Plain numbered list with ✕ buttons (used when drag-and-drop isn't available)."""
+    with st.container(border=True, key="metalist"):
+        left, right = st.columns(2)
+        half = (len(current) + 1) // 2
+
+        for col, chunk, start in (
+            (left, current[:half], 1),
+            (right, current[half:], half + 1),
+        ):
+            with col:
+                for i, sid in enumerate(chunk, start=start):
+                    c_name, c_x = st.columns([5, 1], vertical_alignment="center")
+                    c_name.markdown(
+                        f'<span class="num">{i}</span>'
+                        f"<b>{html.escape(names.get(sid, sid))}</b>",
+                        unsafe_allow_html=True,
+                    )
+                    c_x.button(
+                        "✕",
+                        key=f"rm|{league}|{sid}",
+                        on_click=on_remove,
+                        args=(sid,),
+                    )
+
 
 def build_page():
     st.markdown(
@@ -304,51 +344,37 @@ def build_page():
         )
     else:
         if sort_items is not None and len(current) >= 2:
-            with st.expander("Reorder by dragging"):
-                st.caption(
-                    "Drag the tiles to change the order. The results page "
-                    "follows this order."
-                )
-                label_to_id = {names.get(sid, sid): sid for sid in current}
-                shown = [names.get(sid, sid) for sid in current]
-                # New key whenever the set of Pokémon changes, so the tiles
-                # reset cleanly after adding or removing one
-                members = "|".join(sorted(current))
-                dragged = sort_items(
-                    shown,
-                    direction="horizontal",
-                    key=f"sort|{league}|{abs(hash(members))}",
-                    custom_style=SORT_STYLE,
-                )
-                if (
-                    dragged
-                    and sorted(dragged) == sorted(shown)
-                    and dragged != shown
-                ):
-                    current[:] = [label_to_id[l] for l in dragged]
-
-        with st.container(border=True, key="metalist"):
-            left, right = st.columns(2)
-            half = (len(current) + 1) // 2
-
-            for col, chunk, start in (
-                (left, current[:half], 1),
-                (right, current[half:], half + 1),
-            ):
-                with col:
-                    for i, sid in enumerate(chunk, start=start):
-                        c_name, c_x = st.columns([5, 1], vertical_alignment="center")
-                        c_name.markdown(
-                            f'<span class="num">{i}</span>'
-                            f"<b>{html.escape(names.get(sid, sid))}</b>",
-                            unsafe_allow_html=True,
-                        )
-                        c_x.button(
-                            "✕",
-                            key=f"rm|{league}|{sid}",
-                            on_click=on_remove,
-                            args=(sid,),
-                        )
+            # One list: drag rows to reorder (uniform rows keep the drag
+            # animation clean). Removal is a dropdown, like adding.
+            st.selectbox(
+                "Remove a Pokémon",
+                options=list(current),
+                format_func=lambda sid: names.get(sid, sid),
+                index=None,
+                placeholder="Remove a Pokémon…",
+                label_visibility="collapsed",
+                key=f"remove_select_{league}",
+                on_change=on_remove_selected,
+            )
+            st.caption(
+                "Drag a row to change its order. The results page follows "
+                "this order."
+            )
+            label_to_id = {names.get(sid, sid): sid for sid in current}
+            shown = [names.get(sid, sid) for sid in current]
+            # New key whenever the set of Pokémon changes, so the list
+            # resets cleanly after adding or removing one
+            members = hashlib.md5("|".join(sorted(current)).encode()).hexdigest()[:10]
+            dragged = sort_items(
+                shown,
+                direction="vertical",
+                key=f"sort|{league}|{members}",
+                custom_style=SORT_STYLE,
+            )
+            if dragged and sorted(dragged) == sorted(shown) and dragged != shown:
+                current[:] = [label_to_id[l] for l in dragged]
+        else:
+            list_with_buttons(current)
 
     # ---- floating action bar ----
     n = len(current)
