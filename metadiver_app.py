@@ -9,6 +9,11 @@ import streamlit as st
 import ivdiver_core as core
 import metadiver_core as meta
 
+try:  # drag-and-drop tiles; the rest of the app works without it
+    from streamlit_sortables import sort_items
+except Exception:  # pragma: no cover
+    sort_items = None
+
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
 CACHE_TTL_SECONDS = 6 * 60 * 60
@@ -41,7 +46,7 @@ def load_options(league):
 
 def get_meta_results(ids, league, names, force=False):
     store = get_store()
-    cache_key = (league, tuple(ids))
+    cache_key = (league, tuple(sorted(ids)))  # order-independent
 
     def fresh():
         entry = store["cache"].get(cache_key)
@@ -199,6 +204,25 @@ def on_clear():
     st.session_state[list_key] = []
 
 
+SORT_STYLE = """
+.sortable-component { background: transparent; border: none; padding: 0; }
+.sortable-container { background: transparent; border: none; padding: 0; }
+.sortable-container-body { display: flex; flex-wrap: wrap; gap: 6px; }
+.sortable-item {
+  background-color: #e6eeee;
+  color: #2f5d62;
+  border: 1px solid #a9c2c3;
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: grab;
+  margin: 0;
+}
+.sortable-item:hover { background-color: #d5e3e3; }
+"""
+
+
 def go(stage, force=False):
     st.session_state["stage"] = stage
     if force:
@@ -279,6 +303,30 @@ def build_page():
             unsafe_allow_html=True,
         )
     else:
+        if sort_items is not None and len(current) >= 2:
+            with st.expander("Reorder by dragging"):
+                st.caption(
+                    "Drag the tiles to change the order. The results page "
+                    "follows this order."
+                )
+                label_to_id = {names.get(sid, sid): sid for sid in current}
+                shown = [names.get(sid, sid) for sid in current]
+                # New key whenever the set of Pokémon changes, so the tiles
+                # reset cleanly after adding or removing one
+                members = "|".join(sorted(current))
+                dragged = sort_items(
+                    shown,
+                    direction="horizontal",
+                    key=f"sort|{league}|{abs(hash(members))}",
+                    custom_style=SORT_STYLE,
+                )
+                if (
+                    dragged
+                    and sorted(dragged) == sorted(shown)
+                    and dragged != shown
+                ):
+                    current[:] = [label_to_id[l] for l in dragged]
+
         with st.container(border=True, key="metalist"):
             left, right = st.columns(2)
             half = (len(current) + 1) // 2
@@ -355,7 +403,9 @@ def results_page():
         st.button("Back to meta", on_click=go, args=("build",))
         st.stop()
 
-    items = entry["items"]
+    # The analysis doesn't depend on order, so just show it in the meta's order
+    by_id = {i["id"]: i for i in entry["items"]}
+    items = [by_id[sid] for sid in ids if sid in by_id]
 
     age_min = int((time.time() - entry["ts"]) / 60)
     age = "just now" if age_min < 1 else f"{age_min} min ago"
