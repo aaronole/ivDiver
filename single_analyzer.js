@@ -1297,9 +1297,73 @@ return output;
 // Main: pokeA vs the whole list
 // --------------------------------------------------
 
+// --------------------------------------------------
+// META mode (used by the Meta Diver app):
+//   node single_analyzer.js META <metaListFile.json> <outFile.json> [league]
+// Analyzes EVERY Pokemon in the list against all the others, in one process
+// (PvPoke is downloaded and loaded just once). Output:
+//   { pokemon: [ { speciesId, results, failures }, ... ] }
+// --------------------------------------------------
+
+function runMeta(){
+
+    const metaList = JSON.parse(fs.readFileSync(listFile, "utf8"))
+        .map(x => String(x).toLowerCase());
+
+    const total = metaList.length * (metaList.length - 1);
+    const startTime = Date.now();
+    let done = 0;
+
+    const pokemon = [];
+
+    for (const aInput of metaList) {
+
+        // The profile cache belongs to one Pokemon A, so start fresh for each
+        aProfileCache = null;
+
+        const pokeAInfo = parsePokemonInput(aInput);
+        const results = [];
+        const failures = [];
+
+        for (const bInput of metaList) {
+
+            if (bInput === aInput) {
+                continue;
+            }
+
+            try {
+                results.push(
+                    analyzeMatchup(pokeAInfo, parsePokemonInput(bInput))
+                );
+            } catch (err) {
+                failures.push({
+                    pokeB: bInput,
+                    error: String(err && err.message || err)
+                });
+            }
+
+            done++;
+
+            if (done % 10 === 0 || done === total) {
+                const secs = ((Date.now() - startTime) / 1000).toFixed(0);
+                console.error(`  ${done}/${total} analyzed (${secs}s)`);
+            }
+        }
+
+        pokemon.push({ speciesId: aInput, results, failures });
+    }
+
+    fs.writeFileSync(outFile, JSON.stringify({ pokemon }));
+}
+
 async function main(){
 
 await loadPvPoke();
+
+if (pokeAInput.toUpperCase() === "META") {
+    runMeta();
+    return;
+}
 
 const pokeAInfo = parsePokemonInput(pokeAInput.toLowerCase());
 
