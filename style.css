@@ -306,3 +306,48 @@ html, body, [class*="stApp"] {
   .st-key-ivbar { padding: 0.6rem 0.6rem; }
   .st-key-ivbar button { padding-left: 0.25rem; padding-right: 0.25rem; font-size: 0.85rem; }
 }
+
+/* ---- Meta Diver ---- */
+.step-label {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: 1.2rem;
+  letter-spacing: -0.01em;
+  padding-top: 1.6rem;
+  padding-bottom: 0.4rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+.mini-head {
+  font-family: 'Fraunces', Georgia, serif;
+  font-weight: 600;
+  font-size: 1.05rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0.9rem 0 0.5rem 0;
+}
+.num {
+  display: inline-block;
+  min-width: 1.6rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+.st-key-metalist button {
+  min-height: 1.9rem;
+  padding: 0 0.55rem;
+  line-height: 1;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.st-key-metalist button:hover { color: #a4552b; border-color: var(--line); }
+[data-testid="stExpander"] {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin-bottom: 0.6rem;
+}
+[data-testid="stExpander"] summary { font-weight: 600; }
