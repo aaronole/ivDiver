@@ -17,7 +17,7 @@ MAX_CACHED_POKEMON = 25  # keeps memory use modest on a small host
 
 st.set_page_config(
     page_title="IV Deep Diver",
-    page_icon=".streamlit/logo.png",
+    page_icon="◆",
     layout="centered",
 )
 
@@ -185,6 +185,8 @@ def picker_rows(entries, kind, key_prefix, strong_label):
 
             if chosen:
                 picks.append((e, strong and has_high))
+
+        st.markdown('<div class="pad-end"></div>', unsafe_allow_html=True)
 
     return picks
 
@@ -424,9 +426,20 @@ if species_id:
         unsafe_allow_html=True,
     )
 
-    col_check, col_opt = st.columns(2)
-    check_clicked = col_check.button("Check my IVs")
-    opt_clicked = col_opt.button("Optimize IVs", type="primary")
+    # Floating action bar (pinned to the bottom of the window by style.css)
+    with st.container(key="ivbar"):
+        col_check, col_opt, col_rerun = st.columns(3)
+        check_clicked = col_check.button("Check my IVs", use_container_width=True)
+        opt_clicked = col_opt.button(
+            "Optimize IVs", type="primary", use_container_width=True
+        )
+        rerun_clicked = col_rerun.button(
+            "Re-run with latest data", use_container_width=True
+        )
+
+    if rerun_clicked:
+        st.session_state["force_refresh"] = True
+        st.rerun()
 
     if check_clicked:
         st.session_state["iv_action"] = {"species": prefix, "mode": "check"}
@@ -452,7 +465,3 @@ if species_id:
         st.caption(
             f'{len(entry["failures"])} Pokémon couldn\'t be analyzed and were skipped.'
         )
-
-    if st.button("Re-run with the latest data"):
-        st.session_state["force_refresh"] = True
-        st.rerun()
