@@ -9,6 +9,7 @@ import streamlit as st
 
 import ivdiver_core as core
 import metadiver_core as meta
+import branding
 
 try:  # drag-and-drop tiles; the rest of the app works without it
     from streamlit_sortables import sort_items
@@ -21,8 +22,8 @@ CACHE_TTL_SECONDS = 6 * 60 * 60
 MAX_CACHED_METAS = 5
 
 st.set_page_config(
-    page_title="Meta Diver",
-    page_icon="◆",
+    page_title="metaDiver",
+    page_icon=branding.favicon(),
     layout="centered",
 )
 
@@ -118,7 +119,7 @@ def on_league_change():
     st.session_state["stage"] = "build"
 
 
-col_title, col_league = st.columns([2.5, 2.5], vertical_alignment="center")
+col_title, col_league = st.columns([3, 2.2], vertical_alignment="center")
 
 league_choice = col_league.segmented_control(
     "League",
@@ -132,7 +133,9 @@ league_choice = col_league.segmented_control(
 st.session_state["league_last"] = league_choice
 league = LEAGUE_CHOICES[league_choice]
 
-col_title.markdown('<h1 class="app-title">Meta Diver</h1>', unsafe_allow_html=True)
+col_title.markdown(
+    branding.brand_html("metaDiver", "an ivDiver tool"), unsafe_allow_html=True
+)
 
 try:
     options = load_options(league)
@@ -232,8 +235,8 @@ SORT_STYLE = """
   font-weight: 600 !important;
   cursor: grab;
 }
-.sortable-item::before { content: "\\22EE\\22EE"; color: #a9b3b5; margin-right: 12px; letter-spacing: -2px; }
-.sortable-item:hover { background-color: #f1f6f6 !important; border-color: #a9c2c3 !important; }
+.sortable-item::before { content: "\\22EE\\22EE"; color: #9db4c6; margin-right: 12px; letter-spacing: -2px; }
+.sortable-item:hover { background-color: #eef5fb !important; border-color: #93bddd !important; }
 """
 
 
