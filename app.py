@@ -6,6 +6,7 @@ import time
 import streamlit as st
 
 import ivdiver_core as core
+import branding
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -16,8 +17,8 @@ CACHE_TTL_SECONDS = 6 * 60 * 60
 MAX_CACHED_POKEMON = 25  # keeps memory use modest on a small host
 
 st.set_page_config(
-    page_title="IV Deep Diver",
-    page_icon="◆",
+    page_title="ivDiver",
+    page_icon=branding.favicon(),
     layout="centered",
 )
 
@@ -290,7 +291,7 @@ def keep_league_selected():
         )
 
 
-col_title, col_league = st.columns([2.5, 2.5], vertical_alignment="center")
+col_title, col_league = st.columns([3, 2.2], vertical_alignment="center")
 
 league_choice = col_league.segmented_control(
     "League",
@@ -306,7 +307,7 @@ league = LEAGUE_CHOICES[league_choice]
 league_name = league_choice
 
 col_title.markdown(
-    '<h1 class="app-title">IV Deep Diver</h1>', unsafe_allow_html=True
+    branding.brand_html("ivDiver"), unsafe_allow_html=True
 )
 
 st.markdown(
