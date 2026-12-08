@@ -6,8 +6,11 @@
   --muted: #6b7280;
   --line: #e7e2d9;
   --card: #ffffff;
-  --accent: #2f5d62;
-  --accent-soft: #e6eeee;
+  /* ivDiver palette, from Cramorant: medium blue (wings/body) + dark blue (underside) */
+  --accent: #0672ba;
+  --accent-soft: #e2eef8;
+  --accent-line: #93bddd;
+  --navy: #05508a;
 }
 
 html, body, [class*="stApp"] {
@@ -28,14 +31,31 @@ html, body, [class*="stApp"] {
 }
 
 /* Header */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0 0 0.6rem 0;
+}
+.brand-logo {
+  height: 4.4rem;
+  width: auto;
+  flex-shrink: 0;
+}
 .app-title {
   font-family: 'Fraunces', Georgia, serif;
   font-weight: 600;
   font-size: 2.6rem;
   letter-spacing: -0.02em;
-  line-height: 1.1;
-  margin: 0 0 0.5rem 0;
-  color: var(--ink);
+  line-height: 1.05;
+  margin: 0;
+  padding: 0;
+  color: var(--navy);
+}
+.app-tag {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-top: 0.25rem;
 }
 .app-sub {
   color: var(--muted);
@@ -107,7 +127,7 @@ html, body, [class*="stApp"] {
 }
 .count {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--navy);
   font-size: 0.78rem;
   font-weight: 600;
   padding: 0.12rem 0.55rem;
@@ -166,7 +186,7 @@ html, body, [class*="stApp"] {
 .chip.maybe {
   background: transparent;
   color: var(--accent);
-  border: 1px solid #a9c2c3;
+  border: 1px solid var(--accent-line);
   font-weight: 500;
 }
 .empty {
@@ -258,6 +278,7 @@ html, body, [class*="stApp"] {
 
 @media (max-width: 560px) {
   .app-title { font-size: 2.1rem; }
+  .brand-logo { height: 3.4rem; }
   .entry { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
   .chips { justify-content: flex-start; }
 }
