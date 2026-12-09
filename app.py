@@ -4,6 +4,7 @@ import threading
 import time
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 import ivdiver_core as core
 import branding
@@ -135,6 +136,22 @@ def _on_strong(pick_key, strong_key):
     # Ticking Guarantee/Strengthen also selects the breakpoint/bulkpoint
     if st.session_state.get(strong_key):
         st.session_state[pick_key] = True
+
+
+def scroll_to_results():
+    """Smooth-scroll the page to the results block (Streamlit can't do this natively)."""
+    token = time.time()  # new content each click, so the script re-runs
+    components.html(
+        f"""<script>/* {token} */
+        setTimeout(function () {{
+          try {{
+            var el = window.parent.document.querySelector('.st-key-ivresults');
+            if (el) el.scrollIntoView({{behavior: 'smooth', block: 'start'}});
+          }} catch (e) {{}}
+        }}, 250);
+        </script>""",
+        height=0,
+    )
 
 
 def picker_rows(entries, kind, key_prefix, strong_label):
@@ -450,17 +467,23 @@ if species_id:
     action = st.session_state.get("iv_action")
 
     if action and action["species"] == prefix:
-        reqs = core.build_requirements(bp_picks + bk_picks)
-        spreads = core.load_spreads(entry["spreads"])
+        with st.container(key="ivresults"):
+            reqs = core.build_requirements(bp_picks + bk_picks)
+            spreads = core.load_spreads(entry["spreads"])
 
-        if not reqs:
-            st.info("Select at least one breakpoint or bulkpoint first.")
-        elif not spreads:
-            st.error("IV spread data isn't available for this Pokémon.")
-        elif action["mode"] == "optimize":
-            show_optimize(spreads, reqs)
-        else:
-            show_check(spreads, reqs, prefix)
+            if not reqs:
+                st.info("Select at least one breakpoint or bulkpoint first.")
+            elif not spreads:
+                st.error("IV spread data isn't available for this Pokémon.")
+            elif action["mode"] == "optimize":
+                show_optimize(spreads, reqs)
+            else:
+                show_check(spreads, reqs, prefix)
+
+            # Only when one of the two buttons was just clicked (not on
+            # every checkbox change): scroll down to the results.
+            if check_clicked or opt_clicked:
+                scroll_to_results()
 
     if entry["failures"]:
         st.caption(
