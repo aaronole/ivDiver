@@ -42,20 +42,26 @@ html, body, [class*="stApp"] {
   width: auto;
   flex-shrink: 0;
 }
-.app-title {
+/* Streamlit pads and spaces every <h1>; the extra specificity wins that out */
+.brand .app-title,
+[data-testid="stMarkdownContainer"] .brand h1.app-title {
   font-family: 'Fraunces', Georgia, serif;
   font-weight: 600;
   font-size: 2.6rem;
   letter-spacing: -0.02em;
   line-height: 1.05;
-  margin: 0;
-  padding: 0;
+  margin: 0 !important;
+  padding: 0 !important;
   color: var(--navy);
 }
-.app-tag {
+/* Sits right under the title. Its height is cancelled by the negative bottom
+   margin, so adding a subtitle never moves the logo or the title. */
+.brand .app-tag {
   color: var(--muted);
   font-size: 0.95rem;
-  margin-top: 0.25rem;
+  line-height: 1.2;
+  margin: 0.15rem 0 -1.3rem 0;
+  padding: 0;
 }
 .app-sub {
   color: var(--muted);
@@ -390,3 +396,6 @@ html, body, [class*="stApp"] {
   border-radius: 0;
   padding-left: 0;
 }
+
+/* Leave a little room above results we scroll to */
+.st-key-ivresults { scroll-margin-top: 1rem; }
