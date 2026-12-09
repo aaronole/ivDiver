@@ -399,3 +399,9 @@ html, body, [class*="stApp"] {
 
 /* Leave a little room above results we scroll to */
 .st-key-ivresults { scroll-margin-top: 1rem; }
+
+/* Phones: the header and the league selector stack, so leave room for the
+   subtitle (which hangs below the title) before the selector */
+@media (max-width: 640px) {
+  .brand.has-tag { margin-bottom: 1.6rem; }
+}
