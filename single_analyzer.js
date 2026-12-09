@@ -1300,7 +1300,7 @@ return output;
 // --------------------------------------------------
 // META mode (used by the Meta Diver app):
 //   node single_analyzer.js META <metaListFile.json> <outFile.json> [league]
-// Analyzes EVERY Pokemon in the list against all the others, in one process
+// Analyzes EVERY Pokemon in the list against every Pokemon in it (itself included: mirror matches), in one process
 // (PvPoke is downloaded and loaded just once). Output:
 //   { pokemon: [ { speciesId, results, failures }, ... ] }
 // --------------------------------------------------
@@ -1310,7 +1310,7 @@ function runMeta(){
     const metaList = JSON.parse(fs.readFileSync(listFile, "utf8"))
         .map(x => String(x).toLowerCase());
 
-    const total = metaList.length * (metaList.length - 1);
+    const total = metaList.length * metaList.length;
     const startTime = Date.now();
     let done = 0;
 
@@ -1327,9 +1327,7 @@ function runMeta(){
 
         for (const bInput of metaList) {
 
-            if (bInput === aInput) {
-                continue;
-            }
+            // (mirror matches are included on purpose)
 
             try {
                 results.push(
