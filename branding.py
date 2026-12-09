@@ -75,7 +75,7 @@ def brand_html(title, subtitle=None):
         f'<div class="app-tag">{html.escape(subtitle)}</div>' if subtitle else ""
     )
     return (
-        '<div class="brand">'
+        f'<div class="brand{" has-tag" if subtitle else ""}">'
         f'<img class="brand-logo" alt="" src="data:image/png;base64,{LOGO_B64}">'
         f'<div><h1 class="app-title">{html.escape(title)}</h1>{tag}</div>'
         "</div>"
