@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>metaDiver</title>
+<meta name="theme-color" content="#0672ba">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div class="brand-wrap">
+      <a class="brand-link" href="meta.html"><div class="brand has-tag"><img class="brand-logo" src="icon.png" alt=""><div><h1 class="app-title">metaDiver</h1><p class="app-tag">an ivDiver tool</p></div></div></a>
+      <a class="nav-other" href="./">Open ivDiver →</a>
+    </div>
+    <div class="seg" id="league"></div>
+  </div>
+
+  <!-- Page 1: build -->
+  <div id="build">
+    <p class="app-sub" id="intro" style="margin-top:1.2rem"></p>
+    <div id="load-status"></div>
+
+    <div class="step-label">Paste a list</div>
+    <textarea id="paste" class="field" placeholder="One per line, or separated by commas:&#10;Azumarill, Medicham, Stunfisk (Galarian)…"></textarea>
+    <div style="margin-top:.6rem"><button class="btn" id="btn-add-paste" type="button" disabled>Add to meta</button></div>
+    <div id="paste-result"></div>
+
+    <div class="step-label">Or add one at a time</div>
+    <div class="combo">
+      <input id="search" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Loading PvPoke data…" disabled>
+      <div id="suggest" class="combo-list hidden"></div>
+    </div>
+
+    <div class="step-label">Your meta <span class="count" id="count">0</span></div>
+    <div id="empty" class="empty">Nothing here yet. Paste a list or pick Pokémon above and they'll show up here.</div>
+    <div class="caption hidden" id="drag-note">Drag a row to change its order. The results page follows this order.</div>
+    <div class="metalist" id="list"></div>
+    <div class="caption hidden" id="one-note">Add at least two Pokémon to analyze a meta.</div>
+  </div>
+
+  <!-- Page 2: results -->
+  <div id="resultsPage" class="hidden">
+    <p class="app-sub" style="margin-top:1.2rem">Each Pokémon below is analyzed against the rest of your meta. Open one to see its breakpoints and bulkpoints.</p>
+    <div id="run-status"></div>
+    <div id="results-body" class="hidden">
+      <label class="caption" for="title" style="display:block;margin-bottom:.3rem">Meta title (used in the PDF)</label>
+      <input id="title" class="field" type="text" placeholder="e.g. Spring Cup">
+      <div id="summary"></div>
+      <div id="items"></div>
+      <div class="caption" id="skipped"></div>
+    </div>
+  </div>
+</div>
+
+<div class="actionbar cols2" id="bar-build">
+  <button class="btn" id="btn-clear" disabled>Clear all</button>
+  <button class="btn primary" id="btn-go" disabled>Analyze Meta</button>
+</div>
+<div class="actionbar cols3 hidden" id="bar-results">
+  <button class="btn" id="btn-back">← Edit meta</button>
+  <button class="btn" id="btn-rerun">Re-run latest data</button>
+  <button class="btn primary" id="btn-pdf" disabled>Download PDF</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="core.js"></script>
+<script src="common.js"></script>
+<script src="metadiver.js"></script>
+</body>
+</html>

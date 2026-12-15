@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ivDiver</title>
+<meta name="theme-color" content="#0672ba">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div class="brand-wrap">
+      <a class="brand-link" href="./"><div class="brand"><img class="brand-logo" src="icon.png" alt=""><h1 class="app-title">ivDiver</h1></div></a>
+      <a class="nav-other" href="meta.html">Open metaDiver →</a>
+    </div>
+    <div class="seg" id="league"></div>
+  </div>
+
+  <p class="app-sub" id="intro" style="margin-top:1.2rem"></p>
+
+  <div class="combo">
+    <input id="search" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Loading PvPoke data…" disabled>
+    <div id="suggest" class="combo-list hidden"></div>
+  </div>
+  <div id="status"></div>
+  <div id="report"></div>
+  <div id="results"></div>
+</div>
+<div class="actionbar cols3 hidden" id="bar">
+  <button class="btn" id="btn-check">Check my IVs</button>
+  <button class="btn primary" id="btn-opt">Optimize IVs</button>
+  <button class="btn" id="btn-rerun">Re-run with latest data</button>
+</div>
+<script src="core.js"></script>
+<script src="common.js"></script>
+<script src="ivdiver.js"></script>
+</body>
+</html>
