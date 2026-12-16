@@ -2,7 +2,7 @@
 // rankings from PvPoke's public GitHub repo (or your own copy, see DATA_BASES in
 // common.js) and runs the breakpoint / bulkpoint / CMP analysis in the browser.
 //
-// Messages in:  {cmd:"init", league, bases:[...]}
+// Messages in:  {cmd:"init", league, cup, bases:[...]}
 //               {cmd:"single", pokeA}            -> one Pokemon vs every ranked Pokemon
 //               {cmd:"meta", list:[ids]}         -> every listed Pokemon vs the whole list
 // Messages out: {type:"ready", catalog, base} | {type:"progress", done, total}
@@ -10,6 +10,7 @@
 
 const global = self;
 let LEAGUE = 1500;
+let CUP = "all";   // PvPoke cup id; "all" = the open league
 let usedBase = "";
 
 // PvPoke's own code may console.log debug text; keep it quiet.
@@ -91,7 +92,7 @@ async function fetchFrom(base){
     const [scripts, gamemasterText, rankingsText] = await Promise.all([
         Promise.all(SCRIPT_PATHS.map(p => download(base + p))),
         download(base + GAMEMASTER_PATH),
-        download(base + `data/rankings/all/overall/rankings-${LEAGUE}.json`)
+        download(base + `data/rankings/${CUP}/overall/rankings-${LEAGUE}.json`)
     ]);
     return { scripts, gamemasterText, rankingsText };
 }
@@ -118,7 +119,8 @@ async function loadPvPoke(bases){
     gm.createSearchMaps();
     rankingsData = JSON.parse(files.rankingsText);
     gm.rankings = {};
-    gm.rankings["alloverall" + LEAGUE] = rankingsData;
+    // PvPoke looks rankings up as <cup><category><CP>, e.g. "gymbreakersoverall1500"
+    gm.rankings[CUP + "overall" + LEAGUE] = rankingsData;
 }
 
 // --------------------------------------------------
@@ -143,6 +145,9 @@ function newBattle(){
     const battle = new Battle();
 
     battle.setCP(LEAGUE);
+
+    // A cup changes which moveset PvPoke recommends (from that cup's rankings)
+    if (CUP !== "all") battle.setCup(CUP);
 
     return battle;
 }
@@ -608,6 +613,90 @@ const BK5_Damage =
         pokeBOverall.fastMove
     );
 
+function computeFullCmp(ranBreakpointCmpChecks){
+const cmpScenarios = { "0s": null, "1s": null, "2s": null };
+
+
+if(
+    !ranBreakpointCmpChecks &&
+    pokeAOverall.stats.atk <= pokeBCmp.stats.atk &&
+    pokeBCmp.stats.atk < pokeAMaxAtk.stats.atk
+){
+
+    if(!aProfileCache.sortedSpreads){
+
+        aProfileCache.sortedSpreads =
+            pokeADefault.generateIVCombinations("overall", 1, 4096)
+                .map(c => ({
+                    c,
+                    product: Math.round(c.atk * c.def * c.hp * 1e4) / 1e4
+                }))
+                .sort((x, y) =>
+                    (y.product - x.product) ||
+                    (y.c.hp - x.c.hp) ||
+                    (y.c.ivs.hp - x.c.ivs.hp)
+                )
+                .map(x => x.c);
+    }
+
+    const sorted = aProfileCache.sortedSpreads;
+
+    // highest stat product spreads that out-attack B's default / cmpSpread
+    const cmpCheckDefault =
+        sorted.find(c => c.atk > pokeBDefault.stats.atk) || null;
+
+    const cmpCheckCmp =
+        sorted.find(c => c.atk > pokeBCmp.stats.atk) || null;
+
+    const winsAt = (aProfile, combo, bProfile, shields) =>
+        ratingToResult(
+            simulateBattle(
+                pokeAId, aProfile, pokeBId, bProfile, shields, combo
+            ).pokeARating
+        ) === "win";
+
+    const cmpDetail = {};
+
+    for(const shields of [0,1,2]){
+
+        const key = `${shields}s`;
+
+        const control = winsAt("overall", null, "cmp", shields);
+
+        if(control){
+            continue;               // already won: nothing to do with CMP
+        }
+
+        const cmpWins = [
+            cmpCheckDefault
+                ? winsAt("spread", cmpCheckDefault, "default", shields)
+                : null,
+            cmpCheckCmp
+                ? winsAt("spread", cmpCheckCmp, "cmp", shields)
+                : null,
+            winsAt("atk", null, "cmp", shields)
+        ].filter(r => r !== null);
+
+        cmpDetail[key] = cmpWins;
+
+        if(cmpWins.length && cmpWins.every(Boolean)){
+            cmpScenarios[key] = "FULL";
+        } else if(cmpWins.some(Boolean)){
+            cmpScenarios[key] = "MAY";
+        }
+    }
+
+    if(false){
+        console.error(
+            `[FULLCMP] ${pokeADefault.speciesName} vs ${pokeBDefault.speciesName}`,
+            JSON.stringify(cmpScenarios), JSON.stringify(cmpDetail)
+        );
+    }
+}
+
+return cmpScenarios;
+}
+
 // --------------------------------------------------
 // Breakpoint Exists?
 // --------------------------------------------------
@@ -646,6 +735,12 @@ if(
                 cmpSuspect: { "0s": false, "1s": false, "2s": false },
                 guaranteedBP: 0,
                 defaultBP: 0
+            },
+
+            cmp: {
+                atkLow: pokeBOverall.stats.atk,
+                atkHigh: pokeBCmp.stats.atk,
+                scenarios: computeFullCmp(false)
             },
 
             bulkpoint: {
@@ -1285,87 +1380,9 @@ if(
 // (CMP-dependent); won in at least one of them -> "MAY" (may flip).
 // --------------------------------------------------
 
-const cmpScenarios = { "0s": null, "1s": null, "2s": null };
-
-const ranBreakpointCmpChecks =
-    breakpointExists && Object.values(cmpSuspect).some(Boolean);
-
-if(
-    !ranBreakpointCmpChecks &&
-    pokeAOverall.stats.atk <= pokeBCmp.stats.atk &&
-    pokeBCmp.stats.atk < pokeAMaxAtk.stats.atk
-){
-
-    if(!aProfileCache.sortedSpreads){
-
-        aProfileCache.sortedSpreads =
-            pokeADefault.generateIVCombinations("overall", 1, 4096)
-                .map(c => ({
-                    c,
-                    product: Math.round(c.atk * c.def * c.hp * 1e4) / 1e4
-                }))
-                .sort((x, y) =>
-                    (y.product - x.product) ||
-                    (y.c.hp - x.c.hp) ||
-                    (y.c.ivs.hp - x.c.ivs.hp)
-                )
-                .map(x => x.c);
-    }
-
-    const sorted = aProfileCache.sortedSpreads;
-
-    // highest stat product spreads that out-attack B's default / cmpSpread
-    const cmpCheckDefault =
-        sorted.find(c => c.atk > pokeBDefault.stats.atk) || null;
-
-    const cmpCheckCmp =
-        sorted.find(c => c.atk > pokeBCmp.stats.atk) || null;
-
-    const winsAt = (aProfile, combo, bProfile, shields) =>
-        ratingToResult(
-            simulateBattle(
-                pokeAId, aProfile, pokeBId, bProfile, shields, combo
-            ).pokeARating
-        ) === "win";
-
-    const cmpDetail = {};
-
-    for(const shields of [0,1,2]){
-
-        const key = `${shields}s`;
-
-        const control = winsAt("overall", null, "cmp", shields);
-
-        if(control){
-            continue;               // already won: nothing to do with CMP
-        }
-
-        const cmpWins = [
-            cmpCheckDefault
-                ? winsAt("spread", cmpCheckDefault, "default", shields)
-                : null,
-            cmpCheckCmp
-                ? winsAt("spread", cmpCheckCmp, "cmp", shields)
-                : null,
-            winsAt("atk", null, "cmp", shields)
-        ].filter(r => r !== null);
-
-        cmpDetail[key] = cmpWins;
-
-        if(cmpWins.length && cmpWins.every(Boolean)){
-            cmpScenarios[key] = "FULL";
-        } else if(cmpWins.some(Boolean)){
-            cmpScenarios[key] = "MAY";
-        }
-    }
-
-    if(false){
-        console.error(
-            `[FULLCMP] ${pokeADefault.speciesName} vs ${pokeBDefault.speciesName}`,
-            JSON.stringify(cmpScenarios), JSON.stringify(cmpDetail)
-        );
-    }
-}
+const cmpScenarios = computeFullCmp(
+    breakpointExists && Object.values(cmpSuspect).some(Boolean)
+);
 
 if(false){
     console.error(
@@ -1670,6 +1687,7 @@ self.onmessage = async (ev) => {
     try {
         if (m.cmd === "init") {
             LEAGUE = m.league;
+            CUP = m.cup || "all";
             await loadPvPoke(m.bases);
             post({
                 type: "ready",
