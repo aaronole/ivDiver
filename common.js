@@ -25,9 +25,10 @@ function absoluteBases() {
     return (window.PVPOKE_BASES || DATA_BASES).map((b) => new URL(b, location.href).href.replace(/\/$/, ""));
 }
 
-function getEngine(league, fresh) {
-    if (fresh && engines.has(league)) { engines.get(league).worker.terminate(); engines.delete(league); }
-    if (engines.has(league)) return engines.get(league);
+function getEngine(league, cup, fresh) {
+    const id = league + "|" + cup;
+    if (fresh && engines.has(id)) { engines.get(id).worker.terminate(); engines.delete(id); }
+    if (engines.has(id)) return engines.get(id);
 
     const worker = new Worker("worker.js");
     const eng = { worker, handler: null, catalog: null, ready: null };
@@ -40,10 +41,10 @@ function getEngine(league, fresh) {
             if (m.type === "ready") { eng.catalog = m.catalog; eng.base = m.base; resolve(eng); }
             else if (m.type === "error") reject(new Error(m.message));
         };
-        worker.postMessage({ cmd: "init", league, bases: absoluteBases() });
+        worker.postMessage({ cmd: "init", league, cup, bases: absoluteBases() });
     });
-    eng.ready.catch(() => { engines.delete(league); });
-    engines.set(league, eng);
+    eng.ready.catch(() => { engines.delete(id); });
+    engines.set(id, eng);
     return eng;
 }
 
@@ -57,6 +58,72 @@ function runEngine(eng, msg, onProgress) {
         };
         eng.worker.postMessage(msg);
     });
+}
+
+// ---- cups / formats (from PvPoke's formats.php) ----
+let formatsPromise = null;
+
+function parseFormats(php) {
+    const blocks = php.split(/\n  \d+ => \n  array \(\n/).slice(1);
+    return blocks.map((b) => {
+        const get = (k) => {
+            const m = new RegExp("(?:^|\\n)    '" + k + "' => (.+?),\\n").exec(b);
+            if (!m) return null;
+            let v = m[1].trim();
+            if (v === "true") return true;
+            if (v === "false") return false;
+            if (v[0] === "'") return v.slice(1, -1).replace(/\\'/g, "'");
+            return Number(v);
+        };
+        return { title: get("title"), cup: get("cup"), cp: get("cp"), showMeta: get("showMeta"),
+                 showFormat: get("showFormat"), hideRankings: get("hideRankings") };
+    });
+}
+
+function loadFormats() {
+    if (!formatsPromise) {
+        formatsPromise = (async () => {
+            for (const base of absoluteBases()) {
+                try {
+                    const res = await fetch(base + "/data/formats.php");
+                    if (!res.ok) continue;
+                    const list = parseFormats(await res.text());
+                    if (list.length) return list;
+                } catch (e) {}
+            }
+            return [];
+        })();
+    }
+    return formatsPromise;
+}
+
+// [{cup, title}] for a league: the open league first, then PvPoke's current cups.
+async function cupsFor(league) {
+    const open = { cup: "all", title: "Open " + LEAGUES[league] };
+    const formats = await loadFormats();
+    const seen = new Set(["all"]);
+    const cups = [];
+    for (const f of formats) {
+        if (f.cp !== league || !f.cup || seen.has(f.cup)) continue;
+        if (f.cup === "custom" || f.hideRankings || f.showMeta === false || f.showFormat === false) continue;
+        seen.add(f.cup);
+        cups.push({ cup: f.cup, title: f.title || f.cup });
+    }
+    return [open, ...cups];
+}
+
+function getCup(league) {
+    try { return localStorage.getItem("ivdiver_cup_" + league) || "all"; } catch (e) { return "all"; }
+}
+function setCup(league, cup) { try { localStorage.setItem("ivdiver_cup_" + league, cup); } catch (e) {} }
+
+// fills a <select> with the cups; `extra` = [{cup, title}] appended (metaDiver's custom option)
+async function fillCupSelect(sel, league, current, extra) {
+    const cups = (await cupsFor(league)).concat(extra || []);
+    sel.innerHTML = cups.map((c) => `<option value="${Core.esc(c.cup)}">${Core.esc(c.title)}</option>`).join("");
+    if (!cups.some((c) => c.cup === current)) current = "all";
+    sel.value = current;
+    return { cups, current };
 }
 
 // ---- league toggle ----
@@ -117,5 +184,5 @@ function showProgress(el, text, frac) {
     el.innerHTML = `<div class="progress-label">${Core.esc(text)}</div><div class="progress"><div style="width:${Math.round((frac || 0) * 100)}%"></div></div>`;
 }
 
-window.Common = { DATA_BASES, LEAGUES, getLeague, getEngine, runEngine, leagueToggle, combo, showProgress };
+window.Common = { DATA_BASES, LEAGUES, getLeague, getCup, setCup, cupsFor, fillCupSelect, getEngine, runEngine, leagueToggle, combo, showProgress };
 })();
