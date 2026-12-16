@@ -451,3 +451,8 @@ details.poke .empty { border: none; border-top: 1px solid var(--line); border-ra
   border-left: 1px solid var(--line);
   padding-left: 0.9rem;
 }
+
+#status, #run-status, #load-status { margin-top: 1.1rem; margin-bottom: 1.2rem; }
+select.field { appearance: auto; }
+.linkbtn { border: none; background: none; color: var(--accent); cursor: pointer; font-size: .85rem; margin-left: .6rem; padding: 0; }
+.linkbtn:hover { text-decoration: underline; }
