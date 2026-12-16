@@ -24,18 +24,23 @@
     <p class="app-sub" id="intro" style="margin-top:1.2rem"></p>
     <div id="load-status"></div>
 
+    <div class="step-label">Meta</div>
+    <select id="cup" class="field" aria-label="Meta"><option>Loading…</option></select>
+
+    <div id="paste-sec" class="hidden">
     <div class="step-label">Paste a list</div>
     <textarea id="paste" class="field" placeholder="One per line, or separated by commas:&#10;Azumarill, Medicham, Stunfisk (Galarian)…"></textarea>
     <div style="margin-top:.6rem"><button class="btn" id="btn-add-paste" type="button" disabled>Add to meta</button></div>
     <div id="paste-result"></div>
+    </div>
 
-    <div class="step-label">Or add one at a time</div>
+    <div class="step-label">Add Pokémon</div>
     <div class="combo">
       <input id="search" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Loading PvPoke data…" disabled>
       <div id="suggest" class="combo-list hidden"></div>
     </div>
 
-    <div class="step-label">Your meta <span class="count" id="count">0</span></div>
+    <div class="step-label">Your meta <span class="count" id="count">0</span> <button class="linkbtn hidden" id="btn-reset" type="button">Reset to top 40</button></div>
     <div id="empty" class="empty">Nothing here yet. Paste a list or pick Pokémon above and they'll show up here.</div>
     <div class="caption hidden" id="drag-note">Drag a row to change its order. The results page follows this order.</div>
     <div class="metalist" id="list"></div>
@@ -47,7 +52,8 @@
     <p class="app-sub" style="margin-top:1.2rem">Each Pokémon below is analyzed against the rest of your meta. Open one to see its breakpoints and bulkpoints.</p>
     <div id="run-status"></div>
     <div id="results-body" class="hidden">
-      <label class="caption" for="title" style="display:block;margin-bottom:.3rem">Meta title (used in the PDF)</label>
+      <h2 class="result-name" id="rep-title" style="margin-top:.4rem"></h2>
+      <label class="caption" for="title" style="display:block;margin-bottom:.3rem">Meta name (used in the title and PDF)</label>
       <input id="title" class="field" type="text" placeholder="e.g. Spring Cup">
       <div id="summary"></div>
       <div id="items"></div>
