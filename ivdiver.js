@@ -4,18 +4,27 @@ const $ = (id) => document.getElementById(id);
 const { esc, num, f2 } = Core;
 
 let league = Common.getLeague();
+let cup = Common.getCup(league);
+let cupTitle = "";
 let engine = null;
 let cur = null;          // {species, league, entry, report, spreads, action}
 let busy = false;
 let lastSpecies = null;
 
 function intro() {
-    $("intro").textContent = `Pick a Pokémon to see every breakpoint and bulkpoint that matters against the full ${Common.LEAGUES[league]} meta, using live PvPoke rankings and its battle simulator.`;
+    $("intro").textContent = `Pick a Pokémon to see every breakpoint and bulkpoint that matters against the full ${cupTitle || Common.LEAGUES[league]} meta, using live PvPoke rankings and its battle simulator.`;
+}
+
+async function setupCups() {
+    const r = await Common.fillCupSelect($("cup"), league, cup);
+    cup = r.current;
+    cupTitle = r.cups.find((c) => c.cup === cup).title;
 }
 
 function status(html) { $("status").innerHTML = html || ""; }
 
 async function loadLeague(fresh) {
+    await setupCups();
     intro();
     $("search").disabled = true;
     $("search").placeholder = "Loading PvPoke data…";
@@ -23,10 +32,10 @@ async function loadLeague(fresh) {
     $("report").innerHTML = ""; $("results").innerHTML = ""; $("bar").classList.add("hidden");
     cur = null;
     try {
-        engine = Common.getEngine(league, fresh);
+        engine = Common.getEngine(league, cup, fresh);
         await engine.ready;
     } catch (err) {
-        status(`<div class="msg warn">Couldn't load PvPoke's data. ${esc(err.message)}</div>`);
+        status(`<div class="msg warn">Couldn't load PvPoke's data for ${esc(cupTitle)}. ${esc(err.message)}</div>`);
         return false;
     }
     $("search").disabled = false;
@@ -36,6 +45,7 @@ async function loadLeague(fresh) {
 
 async function switchLeague(l) {
     league = l;
+    cup = Common.getCup(league);
     const ok = await loadLeague(false);
     if (ok && lastSpecies && engine.catalog.some((c) => c.id === lastSpecies)) analyze(lastSpecies);
 }
@@ -47,7 +57,7 @@ async function analyze(id, fresh) {
     $("report").innerHTML = ""; $("results").innerHTML = ""; $("bar").classList.add("hidden");
     Common.showProgress($("status"), "Downloading the latest PvPoke data…", 0);
     try {
-        if (fresh) { engine = Common.getEngine(league, true); }
+        if (fresh) { engine = Common.getEngine(league, cup, true); }
         await engine.ready;
         const done = await Common.runEngine(engine, { cmd: "single", pokeA: id }, (d, t) =>
             Common.showProgress($("status"), `Analyzing matchups… ${num(d)} of ${num(t)}`, d / t));
@@ -81,7 +91,7 @@ function render() {
     $("report").innerHTML =
         '<div class="result-head">'
         + `<h2 class="result-name">${esc(r.pokemon)}</h2>`
-        + `<div class="result-meta">${Common.LEAGUES[league]} · Analyzed against ${num(r.analyzed)} Pokémon · live PvPoke data</div>`
+        + `<div class="result-meta">${esc(cupTitle)} · Analyzed against ${num(r.analyzed)} Pokémon · live PvPoke data</div>`
         + '<div class="stats">'
         + `<a class="stat" href="#sec-breakpoints"><span class="stat-num">${r.breakpoints.length}</span><span class="stat-label">Breakpoints</span></a>`
         + `<a class="stat" href="#sec-bulkpoints"><span class="stat-num">${r.bulkpoints.length}</span><span class="stat-label">Bulkpoints</span></a>`
@@ -182,6 +192,13 @@ document.addEventListener("input", (ev) => { if (ev.target.classList.contains("i
 $("btn-check").onclick = () => { if (cur) { cur.action = "check"; renderAction(true); } };
 $("btn-opt").onclick = () => { if (cur) { cur.action = "optimize"; renderAction(true); } };
 $("btn-rerun").onclick = () => { if (cur) analyze(cur.species, true); };
+
+$("cup").addEventListener("change", async () => {
+    cup = $("cup").value;
+    Common.setCup(league, cup);
+    const ok = await loadLeague(false);
+    if (ok && lastSpecies && engine.catalog.some((c) => c.id === lastSpecies)) analyze(lastSpecies);
+});
 
 Common.leagueToggle($("league"), league, switchLeague);
 Common.combo($("search"), $("suggest"), () => (engine && engine.catalog) || [], (it) => analyze(it.id));
