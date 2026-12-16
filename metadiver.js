@@ -4,32 +4,49 @@ const $ = (id) => document.getElementById(id);
 const { esc, num } = Core;
 
 let league = Common.getLeague();
+const cupKey = (l) => "metadiver_cup_" + l;
+let cup = (() => { try { return localStorage.getItem(cupKey(league)) || "all"; } catch (e) { return "all"; } })();   // "custom" = blank meta, rankings of the open league
+let cupTitle = "";
+let titleTouched = false;
+const TOP_N = 40;
 let engine = null, catalog = [], names = {}, lookup = new Map();
 let list = [];
 let items = null, resultsLeague = null, busy = false;
-const memo = new Map();   // league|sorted ids -> items
+const memo = new Map();   // league|cup|sorted ids -> items
 
-function load() { try { return JSON.parse(localStorage.getItem("meta_" + league)) || []; } catch (e) { return []; } }
-function save() { try { localStorage.setItem("meta_" + league, JSON.stringify(list)); } catch (e) {} }
+const storeKey = () => `meta_${league}_${cup}`;
+function load() { try { return JSON.parse(localStorage.getItem(storeKey())); } catch (e) { return null; } }
+function save() { try { localStorage.setItem(storeKey(), JSON.stringify(list)); } catch (e) {} }
+const isCustom = () => cup === "custom";
+const engineCup = () => (isCustom() ? "all" : cup);
 const nameOf = (id) => names[id] || id;
 
 async function loadLeague(fresh) {
-    $("intro").textContent = `Build a meta, then see every breakpoint and bulkpoint each Pokémon has against the rest of it in ${Common.LEAGUES[league]}, using live PvPoke rankings and its battle simulator.`;
-    list = load(); renderList();
+    const r = await Common.fillCupSelect($("cup"), league, cup, [{ cup: "custom", title: "Custom meta" }]);
+    cup = r.current;
+    cupTitle = r.cups.find((c) => c.cup === cup).title;
+    $("paste-sec").classList.toggle("hidden", !isCustom());
+    $("btn-reset").classList.toggle("hidden", isCustom());
+    $("intro").textContent = isCustom()
+        ? `Build your own meta, then see every breakpoint and bulkpoint each Pokémon has against the rest of it in ${Common.LEAGUES[league]}, using live PvPoke rankings and its battle simulator.`
+        : `Start from PvPoke's ${cupTitle} rankings (the top ${TOP_N}), add or remove Pokémon, then see every breakpoint and bulkpoint each one has against the rest of the meta.`;
+    list = load() || []; renderList();
     $("search").disabled = true; $("btn-add-paste").disabled = true;
     $("search").placeholder = "Loading PvPoke data…";
     $("load-status").innerHTML = "";
     try {
-        engine = Common.getEngine(league, fresh);
+        engine = Common.getEngine(league, engineCup(), fresh);
         await engine.ready;
     } catch (err) {
-        $("load-status").innerHTML = `<div class="msg warn">Couldn't load PvPoke's data. ${esc(err.message)}</div>`;
+        $("load-status").innerHTML = `<div class="msg warn">Couldn't load PvPoke's data for ${esc(cupTitle)}. ${esc(err.message)}</div>`;
         return;
     }
     catalog = engine.catalog;
     names = Object.fromEntries(catalog.map((c) => [c.id, c.name]));
     lookup = Core.buildLookup(catalog);
-    list = list.filter((id) => names[id]); save();
+    const saved = load();
+    list = (saved === null ? (isCustom() ? [] : catalog.slice(0, TOP_N).map((c) => c.id)) : saved).filter((id) => names[id]);
+    save();
     renderList();
     $("search").disabled = false; $("btn-add-paste").disabled = false;
     $("search").placeholder = "Start typing a Pokémon name…";
@@ -79,6 +96,11 @@ $("list").addEventListener("click", (e) => {
     const id = b.closest(".meta-item").dataset.id;
     list = list.filter((x) => x !== id); save(); renderList();
 });
+$("btn-reset").onclick = () => { list = catalog.slice(0, TOP_N).map((c) => c.id); save(); renderList(); };
+$("cup").addEventListener("change", () => {
+    cup = $("cup").value; try { localStorage.setItem(cupKey(league), cup); } catch (e) {}
+    titleTouched = false; loadLeague(false);
+});
 $("btn-clear").onclick = () => { list = []; save(); renderList(); };
 $("btn-add-paste").onclick = () => {
     const [found, unmatched] = Core.parseMetaText($("paste").value, lookup);
@@ -103,13 +125,14 @@ async function analyze(fresh) {
     showPage("results");
     $("results-body").classList.add("hidden");
     $("btn-pdf").disabled = true;
+    if (!titleTouched) $("title").value = isCustom() ? "" : cupTitle;
     const ids = [...list];
-    const key = league + "|" + [...ids].sort().join(",");
+    const key = league + "|" + cup + "|" + [...ids].sort().join(",");
     try {
         let result = !fresh && memo.get(key);
         if (!result) {
             Common.showProgress($("run-status"), "Downloading the latest PvPoke data…", 0);
-            if (fresh) engine = Common.getEngine(league, true);
+            if (fresh) engine = Common.getEngine(league, engineCup(), true);
             await engine.ready;
             const done = await Common.runEngine(engine, { cmd: "meta", list: ids }, (d, t) =>
                 Common.showProgress($("run-status"), `Analyzing matchups… ${num(d)} of ${num(t)}`, d / t));
@@ -140,10 +163,17 @@ function entriesHtml(entries) {
         + `</div><div class="chips">${Core.renderChips(e)}</div></div>`).join("") + "</div>";
 }
 
+const reportName = () => {
+    const t = $("title").value.trim();
+    return t ? `${t} IV Deep Dive` : "IV Deep Dive";
+};
+$("title").addEventListener("input", () => { titleTouched = true; $("rep-title").textContent = reportName(); });
+
 function renderResults() {
+    $("rep-title").textContent = reportName();
     const sum = (k) => items.reduce((a, i) => a + i.report[k].length, 0);
     $("summary").innerHTML = '<div class="result-head">'
-        + `<div class="result-meta">${Common.LEAGUES[league]} · ${items.length} Pokémon · live PvPoke data</div>`
+        + `<div class="result-meta">${esc(isCustom() ? Common.LEAGUES[league] : cupTitle)} · ${items.length} Pokémon · live PvPoke data</div>`
         + '<div class="stats">'
         + `<div class="stat"><span class="stat-num">${sum("breakpoints")}</span><span class="stat-label">Breakpoints</span></div>`
         + `<div class="stat"><span class="stat-num">${sum("bulkpoints")}</span><span class="stat-label">Bulkpoints</span></div>`
@@ -177,7 +207,7 @@ function buildPdf() {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ unit: "pt", format: "letter" });
     const title = $("title").value.trim();
-    const heading = title ? `${title} Breakpoint Report` : "Breakpoint Report";
+    const heading = reportName();
     const W = 612, H = 792, ML = 65, MR = 65, MT = 58, MB = 58;
     const width = W - ML - MR;
     let y = MT;
@@ -218,7 +248,7 @@ function buildPdf() {
         addEntries(r.cmps, false);
     }
     const slug = title.replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    doc.save(slug ? `${slug}_Breakpoint_Report.pdf` : "Breakpoint_Report.pdf");
+    doc.save(slug ? `${slug}_IV_Deep_Dive.pdf` : "IV_Deep_Dive.pdf");
 }
 
 $("btn-go").onclick = () => analyze(false);
@@ -226,7 +256,7 @@ $("btn-back").onclick = () => showPage("build");
 $("btn-rerun").onclick = () => analyze(true);
 $("btn-pdf").onclick = () => { try { buildPdf(); } catch (e) { alert("Couldn't build the PDF: " + e.message); } };
 
-Common.leagueToggle($("league"), league, (l) => { league = l; showPage("build"); loadLeague(false); });
+Common.leagueToggle($("league"), league, (l) => { league = l; try { cup = localStorage.getItem(cupKey(l)) || "all"; } catch (e) { cup = "all"; } titleTouched = false; showPage("build"); loadLeague(false); });
 showPage("build");
 loadLeague(false);
 })();
