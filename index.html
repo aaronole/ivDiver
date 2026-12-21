@@ -1,28 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="quick">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ivDiver</title>
-<meta name="theme-color" content="#0672ba">
+<meta name="theme-color" content="#eff5fa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ivDiver">
 <link rel="icon" type="image/png" href="favicon-quick.png">
 <link rel="apple-touch-icon" href="apple-touch-icon-quick.png">
 <link rel="manifest" href="manifest.json">
+<script>try{var t=localStorage.getItem("ivd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="page">
-  <div class="topbar">
-    <div class="brand-wrap">
-      <a class="brand-link" href="./"><div class="brand"><img class="brand-logo" src="icon.png" alt=""><h1 class="app-title">ivDiver</h1></div></a>
-      <a class="nav-other" href="meta.html">Open metaDiver →</a>
-    </div>
+  <button class="corner" id="theme" type="button" aria-label="Appearance" title="Appearance">◐</button>
+  <header class="top">
+    <a class="brand" href="./"><img src="favicon-quick.png" alt="" width="34" height="34"><span>ivDiver</span></a>
     <div class="seg" id="league"></div>
-  </div>
+    <a class="ghost" href="meta.html">Open metaDiver →</a>
+  </header>
 
-  <p class="app-sub" id="intro" style="margin-top:1.2rem"></p>
+  <p class="sub" id="intro"></p>
 
-  <select id="cup" class="field" aria-label="Meta" style="margin-bottom:.7rem"><option>Loading…</option></select>
+  <select id="cup" class="field" aria-label="Meta" style="margin-bottom:10px"><option>Loading…</option></select>
   <div class="combo">
     <input id="search" class="field" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Loading PvPoke data…" disabled>
     <div id="suggest" class="combo-list hidden"></div>
