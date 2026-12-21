@@ -3,8 +3,8 @@
   "short_name": "ivDiver",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#faf8f5",
-  "theme_color": "#0672ba",
+  "background_color": "#eff5fa",
+  "theme_color": "#eff5fa",
   "icons": [
     {
       "src": "icon-quick-192.png",
