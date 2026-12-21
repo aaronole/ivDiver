@@ -184,5 +184,28 @@ function showProgress(el, text, frac) {
     el.innerHTML = `<div class="progress-label">${Core.esc(text)}</div><div class="progress"><div style="width:${Math.round((frac || 0) * 100)}%"></div></div>`;
 }
 
+// ---- appearance: auto -> light -> dark (shared by both apps) ----
+const THEME_LABEL = { auto: "Automatic", light: "Light", dark: "Dark" };
+const themeMode = () => { try { return localStorage.getItem("ivd-theme") || "auto"; } catch (e) { return "auto"; } };
+function applyTheme() {
+    const mode = themeMode(), root = document.documentElement;
+    if (mode === "auto") root.removeAttribute("data-theme"); else root.dataset.theme = mode;
+    const btn = document.getElementById("theme");
+    if (btn) { btn.title = btn.ariaLabel = "Appearance: " + THEME_LABEL[mode]; }
+    const meta = document.querySelector("meta[name=theme-color]");
+    if (meta) meta.content = getComputedStyle(document.body).backgroundColor;
+}
+function initTheme() {
+    const btn = document.getElementById("theme");
+    if (btn) btn.addEventListener("click", () => {
+        const next = { auto: "light", light: "dark", dark: "auto" }[themeMode()];
+        try { localStorage.setItem("ivd-theme", next); } catch (e) {}
+        applyTheme();
+    });
+    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+    applyTheme();
+}
+initTheme();
+
 window.Common = { DATA_BASES, LEAGUES, getLeague, getCup, setCup, cupsFor, fillCupSelect, getEngine, runEngine, leagueToggle, combo, showProgress };
 })();
