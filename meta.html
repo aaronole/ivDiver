@@ -1,28 +1,32 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="dive">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>metaDiver</title>
-<meta name="theme-color" content="#0672ba">
+<meta name="theme-color" content="#e8f0f7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="metaDiver">
 <link rel="icon" type="image/png" href="favicon-dive.png">
 <link rel="apple-touch-icon" href="apple-touch-icon-dive.png">
 <link rel="manifest" href="manifest-meta.json">
+<script>try{var t=localStorage.getItem("ivd-theme");if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="page">
-  <div class="topbar">
-    <div class="brand-wrap">
-      <a class="brand-link" href="meta.html"><div class="brand has-tag"><img class="brand-logo" src="icon.png" alt=""><div><h1 class="app-title">metaDiver</h1><p class="app-tag">an ivDiver tool</p></div></div></a>
-      <a class="nav-other" href="./">Open ivDiver →</a>
-    </div>
+  <button class="corner" id="theme" type="button" aria-label="Appearance" title="Appearance">◐</button>
+  <header class="top">
+    <a class="brand" href="meta.html"><img src="favicon-dive.png" alt="" width="34" height="34"><span>metaDiver</span></a>
+    <p class="tag">an ivDiver tool</p>
     <div class="seg" id="league"></div>
-  </div>
+    <a class="ghost" href="./">Open ivDiver →</a>
+  </header>
 
   <!-- Page 1: build -->
   <div id="build">
-    <p class="app-sub" id="intro" style="margin-top:1.2rem"></p>
+    <p class="sub" id="intro"></p>
     <div id="load-status"></div>
 
     <div class="step-label">Meta</div>
@@ -50,7 +54,7 @@
 
   <!-- Page 2: results -->
   <div id="resultsPage" class="hidden">
-    <p class="app-sub" style="margin-top:1.2rem">Each Pokémon below is analyzed against the rest of your meta. Open one to see its breakpoints and bulkpoints.</p>
+    <p class="sub">Each Pokémon below is analyzed against the rest of your meta. Open one to see its breakpoints and bulkpoints.</p>
     <div id="run-status"></div>
     <div id="results-body" class="hidden">
       <h2 class="result-name" id="rep-title" style="margin-top:.4rem"></h2>
