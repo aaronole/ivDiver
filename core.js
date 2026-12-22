@@ -77,17 +77,20 @@ function makeCmpEntry(data, side) {
     };
 }
 
-function buildReport(results) {
+function buildReport(results, showAll) {
     const breakpoints = [], bulkpoints = [], cmps = [];
     let breakpointMove = null;
 
     for (const data of results) {
         const bp = data.breakpoint, bk = data.bulkpoint;
 
-        if (bp.exists && bp.overallTier < 4) {
-            const [bpSide, cmpSide] = splitFlips(bp);
+        let cmpAdded = false;
+        if (bp.exists && (bp.overallTier < 4 || showAll)) {
+            const [bpSide, cmpSide] = bp.overallTier < 4
+                ? splitFlips(bp)
+                : [{ confirmed: [], possible: [], marks: {} }, { confirmed: [], possible: [], marks: {} }];
 
-            if (bpSide.confirmed.length || bpSide.possible.length) {
+            if (bpSide.confirmed.length || bpSide.possible.length || showAll) {
                 if (breakpointMove === null) breakpointMove = bp.fastMove;
                 const detail = bp.guaranteedBP > 0
                     ? `around ${f2(bp.defaultBP)} atk, guaranteed at ${f2(bp.guaranteedBP)} atk`
@@ -101,6 +104,7 @@ function buildReport(results) {
             }
             if (cmpSide.confirmed.length || cmpSide.possible.length) {
                 cmps.push(makeCmpEntry(data, cmpSide));
+                cmpAdded = true;
             }
         }
 
@@ -109,9 +113,13 @@ function buildReport(results) {
         const may = SHIELDS.filter((s) => scen[s] === "MAY");
         if (full.length || may.length) {
             cmps.push(makeCmpEntry(data, { confirmed: full, possible: may, marks: {} }));
+            cmpAdded = true;
+        }
+        if (showAll && !cmpAdded && data.cmp && data.cmp.exists) {
+            cmps.push(makeCmpEntry(data, { confirmed: [], possible: [], marks: {} }));
         }
 
-        if (bk.exists && bk.overallTier < 4) {
+        if (bk.exists && (bk.overallTier < 4 || showAll)) {
             const [confirmed, possible] = buildFlips(bk.shieldTiers);
             const detail = bk.likelyBK > 0
                 ? `around ${f2(bk.highrankBK)}-${f2(bk.likelyBK)} def`
@@ -218,6 +226,7 @@ function markNote(e) {
 function renderChips(e) {
     const marks = e.marks || {};
     const star = (s) => (s in marks ? "*" : "");
+    if (!e.confirmed.length && !e.possible.length) return '<span class="chip none">no flips</span>';
     return e.confirmed.map((s) => `<span class="chip on">${esc(s)}${star(s)}</span>`).join("")
         + e.possible.map((s) => `<span class="chip maybe">may flip ${esc(s)}${star(s)}</span>`).join("");
 }
