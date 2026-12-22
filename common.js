@@ -207,5 +207,19 @@ function initTheme() {
 }
 initTheme();
 
-window.Common = { DATA_BASES, LEAGUES, getLeague, getCup, setCup, cupsFor, fillCupSelect, getEngine, runEngine, leagueToggle, combo, showProgress };
+// ---- "show all stats" (shared by both apps; every checkbox.showall stays in sync) ----
+const getShowAll = () => { try { return localStorage.getItem("ivd-showall") === "1"; } catch (e) { return false; } };
+function bindShowAll(onChange) {
+    const boxes = document.querySelectorAll("input.showall");
+    boxes.forEach((b) => {
+        b.checked = getShowAll();
+        b.addEventListener("change", () => {
+            try { localStorage.setItem("ivd-showall", b.checked ? "1" : "0"); } catch (e) {}
+            boxes.forEach((o) => { o.checked = b.checked; });
+            onChange(b.checked);
+        });
+    });
+}
+
+window.Common = { getShowAll, bindShowAll, DATA_BASES, LEAGUES, getLeague, getCup, setCup, cupsFor, fillCupSelect, getEngine, runEngine, leagueToggle, combo, showProgress };
 })();
