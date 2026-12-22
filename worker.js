@@ -472,6 +472,10 @@ if(!aProfileCache){
         cmp:     createPokemon(pokeAId,"cmp",profileBattle,pokeAInfo.customFastMove),
         maxDef:  createPokemon(pokeAId,"def",profileBattle,pokeAInfo.customFastMove)
     };
+    // lowest attack any valid spread has (used to tell whether a CMP point exists)
+    aProfileCache.minAtk = Math.min(
+        ...aProfileCache.def.generateIVCombinations("overall", 1, 4096).map(c => c.atk)
+    );
 }
 
 const pokeADefault = aProfileCache.def;
@@ -613,6 +617,13 @@ const BK5_Damage =
         pokeBOverall.fastMove
     );
 
+// A CMP point exists when A can out-attack B's lowest-attack spread (strictly more)
+// but can't beat every one of B's spreads' attack with its weakest spread.
+function cmpPointExists(){
+    return pokeBOverall.stats.atk < pokeAMaxAtk.stats.atk
+        && pokeBCmp.stats.atk >= aProfileCache.minAtk;
+}
+
 function computeFullCmp(ranBreakpointCmpChecks){
 const cmpScenarios = { "0s": null, "1s": null, "2s": null };
 
@@ -740,6 +751,7 @@ if(
             cmp: {
                 atkLow: pokeBOverall.stats.atk,
                 atkHigh: pokeBCmp.stats.atk,
+                exists: cmpPointExists(),
                 scenarios: computeFullCmp(false)
             },
 
@@ -1592,6 +1604,8 @@ const output = {
     cmp: {
         atkLow: pokeBOverall.stats.atk,
         atkHigh: pokeBCmp.stats.atk,
+        // true when some IV spreads win CMP vs this opponent and others don't
+        exists: cmpPointExists(),
         // from the full CMP analysis: "FULL" / "MAY" / null per shield scenario
         scenarios: cmpScenarios
     },
