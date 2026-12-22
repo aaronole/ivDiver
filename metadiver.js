@@ -137,8 +137,7 @@ async function analyze(fresh) {
             const done = await Common.runEngine(engine, { cmd: "meta", list: ids }, (d, t) =>
                 Common.showProgress($("run-status"), `Analyzing matchups… ${num(d)} of ${num(t)}`, d / t));
             result = done.pokemon.map((p) => {
-                const report = Core.buildReport(p.results);
-                return { id: p.speciesId, name: report.pokemon || nameOf(p.speciesId), report, failures: p.failures, ok: p.results.length > 0 };
+                return { id: p.speciesId, name: (p.results[0] && p.results[0].pokeA) || nameOf(p.speciesId), results: p.results, report: null, failures: p.failures, ok: p.results.length > 0 };
             });
             memo.set(key, result);
         }
@@ -170,6 +169,7 @@ const reportName = () => {
 $("title").addEventListener("input", () => { titleTouched = true; $("rep-title").textContent = reportName(); });
 
 function renderResults() {
+    items.forEach((it) => { it.report = Core.buildReport(it.results, Common.getShowAll()); });
     $("rep-title").textContent = reportName();
     const sum = (k) => items.reduce((a, i) => a + i.report[k].length, 0);
     $("summary").innerHTML = '<div class="result-head">'
@@ -251,6 +251,7 @@ function buildPdf() {
     doc.save(slug ? `${slug}_IV_Deep_Dive.pdf` : "IV_Deep_Dive.pdf");
 }
 
+Common.bindShowAll(() => { if (items && !$("results-body").classList.contains("hidden")) renderResults(); });
 $("btn-go").onclick = () => analyze(false);
 $("btn-back").onclick = () => showPage("build");
 $("btn-rerun").onclick = () => analyze(true);
