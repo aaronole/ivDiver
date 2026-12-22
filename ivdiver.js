@@ -64,7 +64,7 @@ async function analyze(id, fresh) {
         status("");
         if (!done.results.length) throw new Error("No matchups could be analyzed for that Pokémon.");
         cur = { species: id, league, ts: Date.now(), failures: done.failures,
-                report: Core.buildReport(done.results), spreads: Core.loadSpreads(done.spreads), action: null };
+                results: done.results, report: Core.buildReport(done.results, Common.getShowAll()), spreads: Core.loadSpreads(done.spreads), action: null };
         render();
     } catch (err) {
         status(`<div class="msg warn">The analysis failed. ${esc(err.message)}</div>`);
@@ -198,6 +198,30 @@ $("cup").addEventListener("change", async () => {
     Common.setCup(league, cup);
     const ok = await loadLeague(false);
     if (ok && lastSpecies && engine.catalog.some((c) => c.id === lastSpecies)) analyze(lastSpecies);
+});
+
+// toggling "show all stats" rebuilds the lists from the same results (no re-analysis)
+Common.bindShowAll(() => {
+    if (!cur) return;
+    const arrs = () => ({ bp: cur.report.breakpoints, bk: cur.report.bulkpoints, cmp: cur.report.cmps });
+    const key = (kind, e) => kind + "|" + e.opponent + "|" + (e.move || "");
+    const kept = new Map();
+    const a = arrs();
+    for (const kind of ["bp", "bk", "cmp"]) {
+        document.querySelectorAll(`.pick-row[data-kind="${kind}"]`).forEach((row) => {
+            if (row.querySelector(".pk").checked) kept.set(key(kind, a[kind][+row.dataset.i]), row.querySelector(".st").checked);
+        });
+    }
+    cur.report = Core.buildReport(cur.results, Common.getShowAll());
+    render();
+    const b = arrs();
+    for (const kind of ["bp", "bk", "cmp"]) {
+        document.querySelectorAll(`.pick-row[data-kind="${kind}"]`).forEach((row) => {
+            const k = key(kind, b[kind][+row.dataset.i]);
+            if (kept.has(k)) { row.querySelector(".pk").checked = true; if (kept.get(k)) row.querySelector(".st").checked = true; }
+        });
+    }
+    if (cur.action) renderAction(false);
 });
 
 Common.leagueToggle($("league"), league, switchLeague);
