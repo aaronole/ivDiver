@@ -9,7 +9,9 @@
   :root[data-app=quick]:not([data-theme=light]) { --blue:#3aa0e8; --blue-d:#86c6f2; --soft:#1b3347; --ink:#e6eff7; --muted:#8fa8bd; --line:#2a4155; --bg:#0e1a26; --card:#162636; --btn:#2479b8; --btn-d:#1a6296; --link:#86c6f2; --accent:#f2d230; --warn-bg:#3a3410; --warn-ink:#f2dd6a; --warn-line:#6d5f1c; --row:#1a2c3c; --chip:#1c2f3f; --shadow:0 1px 3px rgba(0,0,0,.45); --scrim:#000a; --dash:#3d586d; --danger:#f08a77; --danger-bg:#2a1f21; --ok:#5cc08a; --ok-bg:#16301f; color-scheme: dark; }
   :root[data-app=dive]:not([data-theme=light]) { --blue:#2f86d0; --blue-d:#7fc0f0; --soft:#15304a; --ink:#e3eef8; --muted:#86a1bb; --line:#25405a; --bg:#0a1624; --card:#112236; --btn:#1d6fb5; --btn-d:#14558c; --link:#7fc0f0; --accent:#5db5e8; --warn-bg:#17344f; --warn-ink:#8fcdf5; --warn-line:#2f5f86; --row:#142b42; --chip:#162d44; --shadow:0 1px 3px rgba(0,0,0,.45); --scrim:#000a; --dash:#35536f; --danger:#f08a77; --danger-bg:#2a1f21; --ok:#5cc08a; --ok-bg:#16301f; color-scheme: dark; }
 }
-:root { --top: max(12px, env(safe-area-inset-top)); }
+:root { --top: calc(max(12px, env(safe-area-inset-top)) + var(--extra-top, 0px)); }
+/* installed on an iPhone home screen: the status bar sits closer to the top, so add breathing room */
+html.standalone { --extra-top: 12px; }
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 body { font-family: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); touch-action: manipulation; }
